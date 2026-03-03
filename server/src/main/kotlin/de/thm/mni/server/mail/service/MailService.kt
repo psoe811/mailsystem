@@ -18,12 +18,15 @@ class MailService(
         val owner = userRepository.findById(request.ownerId).orElse(null)
             ?: throw IllegalArgumentException("User not found: ${request.ownerId}")
 
+        requireNonBlank("subject", request.subject)
+        requireNonBlank("content", request.content)
+        require(request.recipients.isNotEmpty()) { "At least one recipient is required" }
+
         val mail = Mail(
             subject = request.subject,
             content = request.content,
             owner = owner
         )
-
         // Recipients
         request.recipients.forEach { r ->
             mail.recipients.add(
@@ -59,6 +62,23 @@ class MailService(
     fun updateMail(mailId: UUID, request: UpdateMailRequest): Mail {
         val mail = mailRepository.findById(mailId).orElse(null)
             ?: throw IllegalArgumentException("Mail not found: $mailId")
+        if (mail.metaData?.status == MailStatus.SENT) {
+            throw IllegalStateException("Sent mails are read-only")
+        }
+
+        request.subject?.let { newSubject ->
+            requireNonBlank("subject", newSubject)
+        }
+
+        request.content?.let { newContent ->
+            requireNonBlank("content", newContent)
+        }
+
+        request.recipients?.let { newRecipients ->
+            require(newRecipients.isNotEmpty()) { "At least one recipient is required" }
+        }
+
+        
 
         // subject/content: nur ändern wenn nicht null
         request.subject?.let { mail.subject = it }
@@ -89,5 +109,9 @@ class MailService(
             throw IllegalArgumentException("Mail not found: $id")
         }
         mailRepository.deleteById(id)
+    }
+
+    private fun requireNonBlank(fieldName: String, value: String) {
+        require(value.isNotBlank()) { "$fieldName must not be blank" }
     }
 }

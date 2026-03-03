@@ -11,7 +11,6 @@ open class Mail(
 
     @Column(name = "subject", nullable = false)
     open var subject: String,
-
     @Column(name = "content", nullable = false)
     open var content: String,
 
