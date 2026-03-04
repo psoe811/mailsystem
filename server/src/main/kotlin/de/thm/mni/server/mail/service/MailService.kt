@@ -5,6 +5,8 @@ import de.thm.mni.server.mail.web.dto.CreateMailRequest
 import de.thm.mni.server.mail.web.dto.UpdateMailRequest
 import de.thm.mni.server.user.persistence.UserRepository
 import org.springframework.stereotype.Service
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -59,6 +61,10 @@ class MailService(
         return mailRepository.findAllByOwnerId(ownerId)
     }
 
+    fun listMailsByOwner(ownerId: UUID, pageable: Pageable): Page<Mail> {
+        return mailRepository.findAllByOwnerId(ownerId, pageable)
+    }
+
     fun updateMail(mailId: UUID, request: UpdateMailRequest): Mail {
         val mail = mailRepository.findById(mailId).orElse(null)
             ?: throw IllegalArgumentException("Mail not found: $mailId")
@@ -104,6 +110,32 @@ class MailService(
         return mailRepository.save(mail)
     }
 
+    fun sendMail(mailId: UUID): Mail {
+        val mail = mailRepository.findById(mailId).orElse(null)
+            ?: throw IllegalArgumentException("Mail not found: $mailId")
+
+        val meta = mail.metaData ?: throw IllegalStateException("MailMetaData missing for mail: $mailId")
+
+        // 1) Nur Draft darf gesendet werden
+        if (meta.status == MailStatus.SENT) {
+            throw IllegalStateException("Mail is already sent")
+        }
+
+        // 2) Muss mindestens einen Empfänger haben
+        require(mail.recipients.isNotEmpty()) { "At least one recipient is required" }
+
+        // 3) Status + Zeiten setzen
+        meta.status = MailStatus.SENT
+        meta.sentAt = LocalDateTime.now()
+        meta.updatedAt = LocalDateTime.now()
+
+        // 4) Inbox-Kopien für interne Empfänger erzeugen
+        deliverToInternalRecipients(mail)
+
+        // 5) Original-Mail speichern (Outbox)
+        return mailRepository.save(mail)
+    }
+
     fun deleteMail(id: UUID) {
         if (!mailRepository.existsById(id)) {
             throw IllegalArgumentException("Mail not found: $id")
@@ -113,5 +145,51 @@ class MailService(
 
     private fun requireNonBlank(fieldName: String, value: String) {
         require(value.isNotBlank()) { "$fieldName must not be blank" }
+    }
+
+    private fun deliverToInternalRecipients(sentMail: Mail) {
+        // Empfänger-Adressen deduplizieren, damit nicht doppelt zugestellt wird
+        val uniqueRecipientAddresses = sentMail.recipients
+            .map { it.address.trim().lowercase() }
+            .toSet()
+
+        for (address in uniqueRecipientAddresses) {
+
+            // Wenn Empfänger im System existiert -> Inbox-Mail anlegen
+            val recipientUser = userRepository.findByEmail(address) ?: continue
+
+            // Optional: nicht an sich selbst "zustellen"
+            // (falls du das willst, kannst du diese Zeile drin lassen)
+            if (sentMail.owner.email.equals(address, ignoreCase = true)) continue
+
+            val inboxMail = Mail(
+                subject = sentMail.subject,
+                content = sentMail.content,
+                owner = recipientUser
+            )
+
+            // Recipients kopieren (damit Empfänger in Inbox sieht, an wen es ging)
+            sentMail.recipients.forEach { r ->
+                inboxMail.recipients.add(
+                    MailRecipient(
+                        address = r.address,
+                        type = r.type,
+                        mail = inboxMail
+                    )
+                )
+            }
+
+            // MetaData für Inbox-Kopie
+            inboxMail.metaData = MailMetaData(
+                createdAt = LocalDateTime.now(),
+                updatedAt = LocalDateTime.now(),
+                sentAt = sentMail.metaData?.sentAt,
+                status = MailStatus.SENT,
+                source = MailSource.EXTERN, // Inbox markieren
+                mail = inboxMail
+            )
+
+            mailRepository.save(inboxMail)
+        }
     }
 }
