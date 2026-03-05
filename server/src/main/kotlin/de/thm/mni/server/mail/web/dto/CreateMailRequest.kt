@@ -7,8 +7,6 @@ import jakarta.validation.constraints.Size
 import java.util.UUID
 
 data class CreateMailRequest(
-    @field:NotNull(message = "ownerId is required")
-    val ownerId: UUID,
 
     @field:NotBlank(message = "subject must not be blank")
     val subject: String,

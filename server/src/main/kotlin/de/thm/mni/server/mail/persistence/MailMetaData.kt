@@ -25,6 +25,10 @@ open class MailMetaData(
     @Column(name = "source", nullable = false)
     open var source: MailSource,
 
+    @Column(name = "from_address")
+    open var fromAddress: String? = null,
+
+
     // FK: mail_metadata.mail_id -> mails.id  (und gleichzeitig PK)
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mail_id", nullable = false)

@@ -4,9 +4,13 @@ import de.thm.mni.server.mail.persistence.*
 import de.thm.mni.server.mail.web.dto.CreateMailRequest
 import de.thm.mni.server.mail.web.dto.UpdateMailRequest
 import de.thm.mni.server.user.persistence.UserRepository
+import de.thm.mni.server.auth.security.CurrentUser
+import de.thm.mni.server.mail.web.dto.MailFolder
 import org.springframework.stereotype.Service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -17,19 +21,17 @@ class MailService(
 ) {
 
     fun createMail(request: CreateMailRequest): Mail {
-        val owner = userRepository.findById(request.ownerId).orElse(null)
-            ?: throw IllegalArgumentException("User not found: ${request.ownerId}")
+        val ownerId = CurrentUser.id()
 
-        requireNonBlank("subject", request.subject)
-        requireNonBlank("content", request.content)
-        require(request.recipients.isNotEmpty()) { "At least one recipient is required" }
+        val owner = userRepository.findById(ownerId).orElse(null)
+            ?: throw IllegalArgumentException("User not found: $ownerId")
 
         val mail = Mail(
             subject = request.subject,
             content = request.content,
             owner = owner
         )
-        // Recipients
+
         request.recipients.forEach { r ->
             mail.recipients.add(
                 MailRecipient(
@@ -40,7 +42,6 @@ class MailService(
             )
         }
 
-        // MetaData: Draft
         mail.metaData = MailMetaData(
             createdAt = LocalDateTime.now(),
             updatedAt = LocalDateTime.now(),
@@ -52,22 +53,38 @@ class MailService(
 
         return mailRepository.save(mail)
     }
-
     fun getMail(id: UUID): Mail? {
-        return mailRepository.findById(id).orElse(null)
+        val mail = mailRepository.findById(id).orElse(null) ?: return null
+        requireOwner(mail)
+        return mail
     }
 
-    fun listMailsByOwner(ownerId: UUID): List<Mail> {
-        return mailRepository.findAllByOwnerId(ownerId)
+    fun listMyMails(folder: MailFolder, pageable: Pageable): Page<Mail> {
+        val ownerId = CurrentUser.id()
+
+        return when (folder) {
+            MailFolder.DRAFTS ->
+                mailRepository.findAllByOwnerIdAndMetaData_Status(ownerId, MailStatus.DRAFT, pageable)
+
+            MailFolder.SENT ->
+                mailRepository.findAllByOwnerIdAndMetaData_StatusAndMetaData_Source(
+                    ownerId, MailStatus.SENT, MailSource.INTERN, pageable
+                )
+
+            MailFolder.INBOX ->
+                mailRepository.findAllByOwnerIdAndMetaData_StatusAndMetaData_Source(
+                    ownerId, MailStatus.SENT, MailSource.EXTERN, pageable
+                )
+        }
     }
 
-    fun listMailsByOwner(ownerId: UUID, pageable: Pageable): Page<Mail> {
-        return mailRepository.findAllByOwnerId(ownerId, pageable)
-    }
 
     fun updateMail(mailId: UUID, request: UpdateMailRequest): Mail {
         val mail = mailRepository.findById(mailId).orElse(null)
             ?: throw IllegalArgumentException("Mail not found: $mailId")
+
+        requireOwner(mail)
+
         if (mail.metaData?.status == MailStatus.SENT) {
             throw IllegalStateException("Sent mails are read-only")
         }
@@ -84,7 +101,7 @@ class MailService(
             require(newRecipients.isNotEmpty()) { "At least one recipient is required" }
         }
 
-        
+
 
         // subject/content: nur ändern wenn nicht null
         request.subject?.let { mail.subject = it }
@@ -110,37 +127,77 @@ class MailService(
         return mailRepository.save(mail)
     }
 
-    fun sendMail(mailId: UUID): Mail {
-        val mail = mailRepository.findById(mailId).orElse(null)
-            ?: throw IllegalArgumentException("Mail not found: $mailId")
+    fun sendMail(id: UUID): Mail {
 
-        val meta = mail.metaData ?: throw IllegalStateException("MailMetaData missing for mail: $mailId")
+        val mail = mailRepository.findById(id).orElse(null)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
 
-        // 1) Nur Draft darf gesendet werden
+        requireOwner(mail)
+
+        val meta = mail.metaData ?: throw ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Mail has no metadata"
+        )
+
         if (meta.status == MailStatus.SENT) {
-            throw IllegalStateException("Mail is already sent")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Mail already sent")
         }
 
-        // 2) Muss mindestens einen Empfänger haben
-        require(mail.recipients.isNotEmpty()) { "At least one recipient is required" }
+        if (mail.recipients.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Mail has no recipients")
+        }
 
-        // 3) Status + Zeiten setzen
+        val sender = mail.owner
+        val senderEmail = sender.email
+
         meta.status = MailStatus.SENT
         meta.sentAt = LocalDateTime.now()
         meta.updatedAt = LocalDateTime.now()
+        meta.fromAddress = senderEmail
 
-        // 4) Inbox-Kopien für interne Empfänger erzeugen
-        deliverToInternalRecipients(mail)
+        mailRepository.save(mail)
 
-        // 5) Original-Mail speichern (Outbox)
-        return mailRepository.save(mail)
-    }
+        // Inbox Kopien erstellen
+        mail.recipients.forEach { r ->
 
-    fun deleteMail(id: UUID) {
-        if (!mailRepository.existsById(id)) {
-            throw IllegalArgumentException("Mail not found: $id")
+            val recipientUser = userRepository.findByEmail(r.address) ?: return@forEach
+
+            val inboxMail = Mail(
+                subject = mail.subject,
+                content = mail.content,
+                owner = recipientUser
+            )
+
+            inboxMail.metaData = MailMetaData(
+                createdAt = LocalDateTime.now(),
+                updatedAt = LocalDateTime.now(),
+                sentAt = LocalDateTime.now(),
+                status = MailStatus.SENT,
+                source = MailSource.EXTERN,
+                fromAddress = senderEmail,
+                mail = inboxMail
+            )
+
+            inboxMail.recipients.add(
+                MailRecipient(
+                    address = recipientUser.email,
+                    type = r.type,
+                    mail = inboxMail
+                )
+            )
+
+            mailRepository.save(inboxMail)
         }
-        mailRepository.deleteById(id)
+
+        return mail
+    }
+    fun deleteMail(id: UUID) {
+        val mail = mailRepository.findById(id).orElse(null)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found: $id")
+
+        requireOwner(mail)
+
+        mailRepository.delete(mail)
     }
 
     private fun requireNonBlank(fieldName: String, value: String) {
@@ -191,5 +248,17 @@ class MailService(
 
             mailRepository.save(inboxMail)
         }
+    }
+
+    private fun requireOwner(mail: Mail) {
+        val currentUserId = CurrentUser.id()
+        val ownerId = mail.owner.id ?: throw IllegalStateException("Mail owner has no id")
+        if (ownerId != currentUserId) {
+            throw IllegalStateException("Forbidden: not owner of this mail")
+        }
+    }
+
+    fun listMyMails(pageable: Pageable): Page<Mail> {
+        return mailRepository.findAllByOwnerId(CurrentUser.id(), pageable)
     }
 }
