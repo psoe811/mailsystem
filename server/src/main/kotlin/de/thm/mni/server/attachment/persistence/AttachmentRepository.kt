@@ -7,18 +7,16 @@ import java.util.UUID
 
 interface AttachmentRepository : JpaRepository<Attachment, UUID> {
 
-    fun findAllByMailId(mailId: UUID): List<Attachment>
-
+    fun findAllByMail_Id(mailId: UUID): List<Attachment>
 
     @Query("""
-    select a.id as id,
-           a.fileName as fileName,
-           a.mediaType as mediaType,
-           a.size as size,
-           a.mail.id as mailId
-    from Attachment a
-    where a.mail.id = :mailId
-""")
+        select a.id as id,
+               a.fileName as fileName,
+               a.mediaType as mediaType,
+               a.size as size,
+               a.mail.id as mailId
+        from Attachment a
+        where a.mail.id = :mailId
+    """)
     fun findMetaByMailId(@Param("mailId") mailId: UUID): List<AttachmentMetaProjection>
-
 }

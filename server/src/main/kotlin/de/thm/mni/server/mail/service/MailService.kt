@@ -1,11 +1,15 @@
 package de.thm.mni.server.mail.service
 
+import de.thm.mni.server.attachment.persistence.AttachmentRepository
 import de.thm.mni.server.mail.persistence.*
 import de.thm.mni.server.mail.web.dto.CreateMailRequest
 import de.thm.mni.server.mail.web.dto.UpdateMailRequest
 import de.thm.mni.server.user.persistence.UserRepository
+import de.thm.mni.server.transmission.service.TransmissionService
 import de.thm.mni.server.auth.security.CurrentUser
 import de.thm.mni.server.mail.web.dto.MailFolder
+import de.thm.mni.server.attachment.persistence.Attachment
+import jakarta.transaction.Transactional
 import org.springframework.stereotype.Service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -17,7 +21,9 @@ import java.util.UUID
 @Service
 class MailService(
     private val mailRepository: MailRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val attachmentRepository: AttachmentRepository,
+    private val transmissionService: TransmissionService
 ) {
 
     fun createMail(request: CreateMailRequest): Mail {
@@ -86,7 +92,7 @@ class MailService(
         requireOwner(mail)
 
         if (mail.metaData?.status == MailStatus.SENT) {
-            throw IllegalStateException("Sent mails are read-only")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Sent mails are read-only")
         }
 
         request.subject?.let { newSubject ->
@@ -127,6 +133,7 @@ class MailService(
         return mailRepository.save(mail)
     }
 
+    @org.springframework.transaction.annotation.Transactional
     fun sendMail(id: UUID): Mail {
 
         val mail = mailRepository.findById(id).orElse(null)
@@ -147,9 +154,9 @@ class MailService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Mail has no recipients")
         }
 
-        val sender = mail.owner
-        val senderEmail = sender.email
+        val senderEmail = mail.owner.email
 
+        // Status setzen (Sender-Mail)
         meta.status = MailStatus.SENT
         meta.sentAt = LocalDateTime.now()
         meta.updatedAt = LocalDateTime.now()
@@ -157,40 +164,12 @@ class MailService(
 
         mailRepository.save(mail)
 
-        // Inbox Kopien erstellen
-        mail.recipients.forEach { r ->
-
-            val recipientUser = userRepository.findByEmail(r.address) ?: return@forEach
-
-            val inboxMail = Mail(
-                subject = mail.subject,
-                content = mail.content,
-                owner = recipientUser
-            )
-
-            inboxMail.metaData = MailMetaData(
-                createdAt = LocalDateTime.now(),
-                updatedAt = LocalDateTime.now(),
-                sentAt = LocalDateTime.now(),
-                status = MailStatus.SENT,
-                source = MailSource.EXTERN,
-                fromAddress = senderEmail,
-                mail = inboxMail
-            )
-
-            inboxMail.recipients.add(
-                MailRecipient(
-                    address = recipientUser.email,
-                    type = r.type,
-                    mail = inboxMail
-                )
-            )
-
-            mailRepository.save(inboxMail)
-        }
+        // Zustellung entkoppelt
+        transmissionService.deliver(mail)
 
         return mail
     }
+
     fun deleteMail(id: UUID) {
         val mail = mailRepository.findById(id).orElse(null)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found: $id")
@@ -252,9 +231,11 @@ class MailService(
 
     private fun requireOwner(mail: Mail) {
         val currentUserId = CurrentUser.id()
-        val ownerId = mail.owner.id ?: throw IllegalStateException("Mail owner has no id")
+        val ownerId = mail.owner.id
+            ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Mail owner has no id")
+
         if (ownerId != currentUserId) {
-            throw IllegalStateException("Forbidden: not owner of this mail")
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Forbidden")
         }
     }
 
