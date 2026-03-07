@@ -2,10 +2,17 @@ package de.thm.mni.server.transmission.service
 
 import de.thm.mni.server.attachment.persistence.Attachment
 import de.thm.mni.server.attachment.persistence.AttachmentRepository
-import de.thm.mni.server.mail.persistence.*
+import de.thm.mni.server.mail.persistence.Mail
+import de.thm.mni.server.mail.persistence.MailMetaData
+import de.thm.mni.server.mail.persistence.MailRecipient
+import de.thm.mni.server.mail.persistence.MailRepository
+import de.thm.mni.server.mail.persistence.MailSource
+import de.thm.mni.server.mail.persistence.MailStatus
 import de.thm.mni.server.user.persistence.UserRepository
+import de.thm.mni.server.mail.persistence.MailRecipientType
 import org.springframework.stereotype.Service
 import java.time.LocalDateTime
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 class InternalTransmissionService(
@@ -14,6 +21,7 @@ class InternalTransmissionService(
     private val attachmentRepository: AttachmentRepository
 ) : TransmissionService {
 
+    @Transactional
     override fun deliver(sentMail: Mail) {
         val senderEmail = sentMail.owner.email
         val originalMailId = sentMail.id ?: return
@@ -21,7 +29,12 @@ class InternalTransmissionService(
         // Attachments einmal laden
         val originalAttachments = attachmentRepository.findAllByMail_Id(originalMailId)
 
-        sentMail.recipients.forEach { r ->
+        sentMail.recipients
+            .filter {
+                it.type == MailRecipientType.TO ||
+                        it.type == MailRecipientType.CC ||
+                        it.type == MailRecipientType.BCC }
+            .forEach { r ->
             val recipientUser = userRepository.findByEmail(r.address) ?: return@forEach
 
             val inboxMail = Mail(

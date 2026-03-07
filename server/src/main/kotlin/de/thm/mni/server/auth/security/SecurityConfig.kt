@@ -27,12 +27,18 @@ class SecurityConfig(
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
-        authFilter: JwtAuthFilter
+        authFilter: JwtAuthFilter,
+        authenticationEntryPoint: RestAuthenticationEntryPoint,
+        accessDeniedHandler: RestAccessDeniedHandler
     ): SecurityFilterChain {
 
         return http
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .exceptionHandling {
+                it.authenticationEntryPoint(authenticationEntryPoint)
+                it.accessDeniedHandler(accessDeniedHandler)
+            }
             .authorizeHttpRequests {
                 it.requestMatchers("/register", "/login", "/error").permitAll()
                 it.anyRequest().authenticated()

@@ -9,7 +9,6 @@ import de.thm.mni.server.transmission.service.TransmissionService
 import de.thm.mni.server.auth.security.CurrentUser
 import de.thm.mni.server.mail.web.dto.MailFolder
 import de.thm.mni.server.attachment.persistence.Attachment
-import jakarta.transaction.Transactional
 import org.springframework.stereotype.Service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -23,7 +22,8 @@ class MailService(
     private val mailRepository: MailRepository,
     private val userRepository: UserRepository,
     private val attachmentRepository: AttachmentRepository,
-    private val transmissionService: TransmissionService
+    private val transmissionService: TransmissionService,
+    private val mailTransmissionStateService: MailTransmissionStateService
 ) {
 
     fun createMail(request: CreateMailRequest): Mail {
@@ -31,6 +31,8 @@ class MailService(
 
         val owner = userRepository.findById(ownerId).orElse(null)
             ?: throw IllegalArgumentException("User not found: $ownerId")
+
+        validateRecipients(request.recipients)
 
         val mail = Mail(
             subject = request.subject,
@@ -104,7 +106,10 @@ class MailService(
         }
 
         request.recipients?.let { newRecipients ->
-            require(newRecipients.isNotEmpty()) { "At least one recipient is required" }
+            if (newRecipients.isEmpty()) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one recipient is required")
+            }
+            validateRecipients(newRecipients)
         }
 
 
@@ -133,7 +138,6 @@ class MailService(
         return mailRepository.save(mail)
     }
 
-    @org.springframework.transaction.annotation.Transactional
     fun sendMail(id: UUID): Mail {
 
         val mail = mailRepository.findById(id).orElse(null)
@@ -156,18 +160,21 @@ class MailService(
 
         val senderEmail = mail.owner.email
 
-        // Status setzen (Sender-Mail)
-        meta.status = MailStatus.SENT
-        meta.sentAt = LocalDateTime.now()
-        meta.updatedAt = LocalDateTime.now()
-        meta.fromAddress = senderEmail
+        try {
+            transmissionService.deliver(mail)
+            mailTransmissionStateService.markSent(mail.id!!, senderEmail)
+        } catch (ex: Exception) {
+            mailTransmissionStateService.markError(mail.id!!, senderEmail)
 
-        mailRepository.save(mail)
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Mail transmission failed"
+            )
+        }
 
-        // Zustellung entkoppelt
-        transmissionService.deliver(mail)
-
-        return mail
+        return mailRepository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
+        }
     }
 
     fun deleteMail(id: UUID) {
@@ -183,51 +190,7 @@ class MailService(
         require(value.isNotBlank()) { "$fieldName must not be blank" }
     }
 
-    private fun deliverToInternalRecipients(sentMail: Mail) {
-        // Empfänger-Adressen deduplizieren, damit nicht doppelt zugestellt wird
-        val uniqueRecipientAddresses = sentMail.recipients
-            .map { it.address.trim().lowercase() }
-            .toSet()
 
-        for (address in uniqueRecipientAddresses) {
-
-            // Wenn Empfänger im System existiert -> Inbox-Mail anlegen
-            val recipientUser = userRepository.findByEmail(address) ?: continue
-
-            // Optional: nicht an sich selbst "zustellen"
-            // (falls du das willst, kannst du diese Zeile drin lassen)
-            if (sentMail.owner.email.equals(address, ignoreCase = true)) continue
-
-            val inboxMail = Mail(
-                subject = sentMail.subject,
-                content = sentMail.content,
-                owner = recipientUser
-            )
-
-            // Recipients kopieren (damit Empfänger in Inbox sieht, an wen es ging)
-            sentMail.recipients.forEach { r ->
-                inboxMail.recipients.add(
-                    MailRecipient(
-                        address = r.address,
-                        type = r.type,
-                        mail = inboxMail
-                    )
-                )
-            }
-
-            // MetaData für Inbox-Kopie
-            inboxMail.metaData = MailMetaData(
-                createdAt = LocalDateTime.now(),
-                updatedAt = LocalDateTime.now(),
-                sentAt = sentMail.metaData?.sentAt,
-                status = MailStatus.SENT,
-                source = MailSource.EXTERN, // Inbox markieren
-                mail = inboxMail
-            )
-
-            mailRepository.save(inboxMail)
-        }
-    }
 
     private fun requireOwner(mail: Mail) {
         val currentUserId = CurrentUser.id()
@@ -242,4 +205,34 @@ class MailService(
     fun listMyMails(pageable: Pageable): Page<Mail> {
         return mailRepository.findAllByOwnerId(CurrentUser.id(), pageable)
     }
+
+    private fun validateRecipients(recipients: List<de.thm.mni.server.mail.web.dto.MailRecipientDto>) {
+        val hasRealRecipient = recipients.any {
+            it.type == MailRecipientType.TO ||
+                    it.type == MailRecipientType.CC ||
+                    it.type == MailRecipientType.BCC
+        }
+
+        if (!hasRealRecipient) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "At least one TO, CC or BCC recipient is required"
+            )
+        }
+
+        val missingUsers = recipients
+            .filter { it.type == MailRecipientType.TO || it.type == MailRecipientType.CC || it.type == MailRecipientType.BCC }
+            .map { it.address.trim().lowercase() }
+            .distinct()
+            .filter { userRepository.findByEmail(it) == null }
+
+        if (missingUsers.isNotEmpty()) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Recipient does not exist: ${missingUsers.joinToString(", ")}"
+            )
+        }
+    }
+
+
 }
