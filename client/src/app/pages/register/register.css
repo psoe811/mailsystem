@@ -1,0 +1,54 @@
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px;
+}
+
+.auth-card h1 {
+  margin: 0 0 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+label {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+input {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+}
+
+.error {
+  color: var(--danger);
+  margin-top: 16px;
+}
+
+.success {
+  color: #1f8a4c;
+  margin-top: 16px;
+}
+
+.switch-link {
+  margin-top: 16px;
+  color: var(--text-muted);
+}
+
+.switch-link a {
+  color: var(--primary);
+  font-weight: 600;
+}

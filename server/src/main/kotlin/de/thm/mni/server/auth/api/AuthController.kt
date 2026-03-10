@@ -36,6 +36,6 @@ class AuthController(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS)
 
         val subject = user.id?.toString() ?: throw IllegalStateException("User has no id")
-        return TokenResponse(jwtService.createToken(subject))
+        return TokenResponse(jwtService.createToken(subject, user.email))
     }
 }

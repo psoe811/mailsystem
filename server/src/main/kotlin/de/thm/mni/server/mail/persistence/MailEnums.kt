@@ -5,7 +5,7 @@ enum class MailRecipientType {
 }
 
 enum class MailStatus {
-    DRAFT, SENT, ERROR
+    DRAFT, SENT, ERROR, PENDING
 }
 
 enum class MailSource {

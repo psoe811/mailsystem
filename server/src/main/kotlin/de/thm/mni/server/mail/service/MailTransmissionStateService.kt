@@ -15,6 +15,20 @@ class MailTransmissionStateService(
 ) {
 
     @Transactional
+    fun markPending(mailId: UUID) {
+        val mail = mailRepository.findById(mailId).orElse(null)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
+
+        val meta = mail.metaData
+            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Mail has no metadata")
+
+        meta.status = MailStatus.PENDING
+        meta.updatedAt = LocalDateTime.now()
+
+        mailRepository.saveAndFlush(mail)
+    }
+
+    @Transactional
     fun markSent(mailId: UUID, senderEmail: String) {
         val mail = mailRepository.findById(mailId).orElse(null)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
@@ -27,7 +41,7 @@ class MailTransmissionStateService(
         meta.updatedAt = LocalDateTime.now()
         meta.fromAddress = senderEmail
 
-        mailRepository.save(mail)
+        mailRepository.saveAndFlush(mail)
     }
 
     @Transactional
@@ -42,6 +56,6 @@ class MailTransmissionStateService(
         meta.updatedAt = LocalDateTime.now()
         meta.fromAddress = senderEmail
 
-        mailRepository.save(mail)
+        mailRepository.saveAndFlush(mail)
     }
 }

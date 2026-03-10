@@ -1,0 +1,61 @@
+<div class="sidebar">
+  <div class="sidebar-top">
+    <div class="brand">
+      <div class="brand-logo">✉</div>
+      <div>
+        <h1>Mail System</h1>
+        <p>Desktop Client</p>
+      </div>
+    </div>
+
+    <button type="button" class="compose-button" (click)="openComposeDialog()">
+      <span class="nav-icon">✎</span>
+      <span>Verfassen</span>
+    </button>
+
+    <nav class="nav">
+      <a routerLink="/inbox" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">📥</span>
+        <span>Posteingang</span>
+      </a>
+
+      <a routerLink="/sent" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">📤</span>
+        <span>Gesendet</span>
+      </a>
+
+      <a routerLink="/drafts" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">📝</span>
+        <span>Entwürfe</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="sidebar-bottom">
+    <a routerLink="/profile" routerLinkActive="active" class="nav-item">
+      <span class="nav-icon">👤</span>
+      <span>Profil</span>
+    </a>
+
+    <button class="logout-button" type="button" (click)="openLogoutDialog()">
+      <span class="nav-icon">⇦</span>
+      <span>Logout</span>
+    </button>
+  </div>
+
+  <div class="dialog-backdrop" *ngIf="showLogoutDialog">
+    <div class="dialog-box">
+      <h3>Abmelden</h3>
+      <p>Wollen Sie sich wirklich abmelden?</p>
+
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" (click)="closeLogoutDialog()">
+          Abbrechen
+        </button>
+        <button type="button" class="primary-button" (click)="confirmLogout()">
+          Ja
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

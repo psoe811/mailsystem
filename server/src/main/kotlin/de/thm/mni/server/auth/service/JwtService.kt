@@ -19,13 +19,14 @@ class JwtService(
         .withIssuer(appName)
         .build()
 
-    fun createToken(subject: String): String {
+    fun createToken(subject: String, email: String): String {
         val now = Instant.now()
         val exp = now.plusSeconds(expiresSeconds)
 
         return JWT.create()
             .withIssuer(appName)
             .withSubject(subject)
+            .withClaim("email", email)
             .withIssuedAt(Date.from(now))
             .withExpiresAt(Date.from(exp))
             .sign(Algorithm.HMAC256(secret))

@@ -1,0 +1,85 @@
+<div class="page-shell">
+  <aside class="page-sidebar">
+    <app-sidebar></app-sidebar>
+  </aside>
+
+  <main class="page-content">
+    <div class="detail-header">
+      <div>
+        <h2 class="section-title">Mail-Detail</h2>
+        <p class="section-subtitle">Einzelansicht der ausgewählten E-Mail</p>
+      </div>
+
+      <div class="detail-actions">
+        <button type="button" class="secondary-button" (click)="goBack()">
+          Zurück
+        </button>
+
+        <button
+          *ngIf="showReplyButton"
+          type="button"
+          class="primary-button"
+          (click)="reply()"
+        >
+          Antworten
+        </button>
+      </div>
+    </div>
+
+    <div *ngIf="errorMessage" class="error-state">
+      {{ errorMessage }}
+    </div>
+
+    <section *ngIf="mail as currentMail" class="panel detail-panel">
+      <div class="detail-top">
+        <div class="subject-block">
+          <h3>{{ currentMail.subject || '(ohne Betreff)' }}</h3>
+          <span class="status-badge">{{ currentMail.status || '-' }}</span>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-label">Von</div>
+          <div class="meta-value">{{ sender }}</div>
+
+          <div class="meta-label">An</div>
+          <div class="meta-value">
+            {{ toRecipients.length > 0 ? toRecipients.join(', ') : '-' }}
+          </div>
+
+          <ng-container *ngIf="ccRecipients.length > 0">
+            <div class="meta-label">Cc</div>
+            <div class="meta-value">{{ ccRecipients.join(', ') }}</div>
+          </ng-container>
+
+          <ng-container *ngIf="bccRecipients.length > 0">
+            <div class="meta-label">Bcc</div>
+            <div class="meta-value">{{ bccRecipients.join(', ') }}</div>
+          </ng-container>
+
+          <div class="meta-label">Datum</div>
+          <div class="meta-value">{{ formattedDate }}</div>
+        </div>
+      </div>
+
+      <div class="content-block">
+        {{ currentMail.content }}
+      </div>
+
+      <div *ngIf="currentMail.attachments?.length > 0" class="attachments-block">
+        <h4>Anhänge</h4>
+
+        <div class="attachments-list">
+          <button
+            *ngFor="let attachment of currentMail.attachments"
+            type="button"
+            class="attachment-item"
+            (click)="downloadAttachment(attachment)"
+          >
+            <span class="attachment-name">{{ attachment.fileName }}</span>
+            <span class="attachment-size">{{ attachment.size }} B</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>

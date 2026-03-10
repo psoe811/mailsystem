@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
 import java.util.UUID
@@ -23,7 +24,8 @@ class MailService(
     private val userRepository: UserRepository,
     private val attachmentRepository: AttachmentRepository,
     private val transmissionService: TransmissionService,
-    private val mailTransmissionStateService: MailTransmissionStateService
+    private val mailTransmissionStateService: MailTransmissionStateService,
+    private val asyncMailTransmissionService: AsyncMailTransmissionService
 ) {
 
     fun createMail(request: CreateMailRequest): Mail {
@@ -138,8 +140,8 @@ class MailService(
         return mailRepository.save(mail)
     }
 
+    @Transactional
     fun sendMail(id: UUID): Mail {
-
         val mail = mailRepository.findById(id).orElse(null)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
 
@@ -154,27 +156,24 @@ class MailService(
             throw ResponseStatusException(HttpStatus.CONFLICT, "Mail already sent")
         }
 
+        if (meta.status == MailStatus.PENDING) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Mail is already being sent")
+        }
+
         if (mail.recipients.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Mail has no recipients")
         }
 
-        val senderEmail = mail.owner.email
+        mailTransmissionStateService.markPending(id)
 
-        try {
-            transmissionService.deliver(mail)
-            mailTransmissionStateService.markSent(mail.id!!, senderEmail)
-        } catch (ex: Exception) {
-            mailTransmissionStateService.markError(mail.id!!, senderEmail)
-
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Mail transmission failed"
-            )
+        val refreshedMail = mailRepository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found after pending update")
         }
 
-        return mailRepository.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
-        }
+        val senderEmail = refreshedMail.owner.email
+        asyncMailTransmissionService.sendMailAsync(refreshedMail.id!!, senderEmail)
+
+        return refreshedMail
     }
 
     fun deleteMail(id: UUID) {

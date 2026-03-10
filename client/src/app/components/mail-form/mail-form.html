@@ -1,0 +1,132 @@
+<div *ngIf="isOpen" class="compose-backdrop" (click)="close()">
+  <div class="compose-window panel" (click)="$event.stopPropagation()">
+    <div class="compose-header">
+      <h3>{{ currentDraft ? 'Entwurf bearbeiten' : 'Neue E-Mail' }}</h3>
+
+      <button type="button" class="icon-button" (click)="close()">
+        ✕
+      </button>
+    </div>
+
+    <div class="compose-body">
+      <div class="row recipient-row">
+        <label for="to">An</label>
+        <input
+          id="to"
+          type="text"
+          [(ngModel)]="to"
+          placeholder="empfaenger@mail.de"
+        />
+
+        <div class="recipient-actions">
+          <button type="button" class="link-button" (click)="toggleCc()">
+            Cc
+          </button>
+          <button type="button" class="link-button" (click)="toggleBcc()">
+            Bcc
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="showCc" class="row">
+        <label for="cc">Cc</label>
+        <input
+          id="cc"
+          type="text"
+          [(ngModel)]="cc"
+          placeholder="cc@mail.de"
+        />
+      </div>
+
+      <div *ngIf="showBcc" class="row">
+        <label for="bcc">Bcc</label>
+        <input
+          id="bcc"
+          type="text"
+          [(ngModel)]="bcc"
+          placeholder="bcc@mail.de"
+        />
+      </div>
+
+      <div class="row">
+        <label for="subject">Betreff</label>
+        <input
+          id="subject"
+          type="text"
+          [(ngModel)]="subject"
+          placeholder="Betreff"
+        />
+      </div>
+
+      <div class="editor-area">
+        <textarea
+          [(ngModel)]="content"
+          placeholder="Nachricht schreiben..."
+        ></textarea>
+      </div>
+
+      <div *ngIf="existingAttachments.length > 0" class="existing-attachments">
+        <div class="existing-attachments-title">Vorhandene Anhänge</div>
+
+        <div class="existing-attachments-list">
+          <div
+            *ngFor="let attachment of existingAttachments; trackBy: trackAttachmentId"
+            class="existing-attachment-item"
+          >
+            <a
+              class="existing-attachment-link"
+              [href]="getDownloadUrl(attachment.id)"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ attachment.fileName }}
+            </a>
+
+            <button
+              type="button"
+              class="remove-existing-button"
+              (click)="removeExistingAttachment(attachment.id)"
+            >
+              Entfernen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <app-attachment-upload
+        [files]="selectedFiles"
+        (filesChange)="onFilesChange($event)"
+      ></app-attachment-upload>
+
+      <div *ngIf="errorMessage" class="error-state">{{ errorMessage }}</div>
+      <div *ngIf="successMessage" class="info-state">{{ successMessage }}</div>
+    </div>
+
+    <div class="compose-footer">
+      <div class="footer-left">
+        <button
+          type="button"
+          class="primary-button send-button"
+          (click)="sendMail()"
+          [disabled]="isLoading"
+        >
+          {{ isLoading && currentAction === 'send' ? 'Wird gesendet...' : 'Senden' }}
+        </button>
+
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="saveDraft()"
+          [disabled]="isLoading"
+        >
+          {{ isLoading && currentAction === 'save' ? 'Wird gespeichert...' : 'Als Entwurf speichern' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST MELDUNG -->
+<div *ngIf="toastMessage" class="app-toast" [class.error]="toastType === 'error'">
+  {{ toastMessage }}
+</div>

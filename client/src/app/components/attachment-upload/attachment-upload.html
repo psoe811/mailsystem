@@ -1,0 +1,31 @@
+<div class="attachment-upload">
+  <label class="attachment-button" for="attachment-input">
+    <span>📎</span>
+    <span>Anhänge hinzufügen</span>
+  </label>
+
+  <input
+    id="attachment-input"
+    type="file"
+    multiple
+    hidden
+    (change)="onFileSelected($event)"
+  />
+
+  @if (files.length > 0) {
+    <div class="attachment-list">
+      @for (file of files; track file.name + '-' + $index) {
+        <div class="attachment-item">
+          <div class="attachment-meta">
+            <span class="attachment-name">{{ file.name }}</span>
+            <span class="attachment-size">{{ formatSize(file.size) }}</span>
+          </div>
+
+          <button type="button" class="remove-button" (click)="removeFile($index)">
+            Entfernen
+          </button>
+        </div>
+      }
+    </div>
+  }
+</div>
