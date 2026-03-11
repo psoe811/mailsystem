@@ -3,79 +3,120 @@
     <app-sidebar></app-sidebar>
   </aside>
 
-  <main class="page-content">
-    <div class="detail-header">
-      <div>
-        <h2 class="section-title">Mail-Detail</h2>
-        <p class="section-subtitle">Einzelansicht der ausgewählten E-Mail</p>
-      </div>
-
-      <div class="detail-actions">
-        <button type="button" class="secondary-button" (click)="goBack()">
-          Zurück
-        </button>
-
-        <button
-          *ngIf="showReplyButton"
-          type="button"
-          class="primary-button"
-          (click)="reply()"
-        >
-          Antworten
-        </button>
-      </div>
-    </div>
-
+  <main class="page-content detail-page-content">
     <div *ngIf="errorMessage" class="error-state">
       {{ errorMessage }}
     </div>
 
-    <section *ngIf="mail as currentMail" class="panel detail-panel">
-      <div class="detail-top">
-        <div class="subject-block">
-          <h3>{{ currentMail.subject || '(ohne Betreff)' }}</h3>
-          <span class="status-badge">{{ currentMail.status || '-' }}</span>
+    <section class="panel detail-card" *ngIf="mail">
+      <div class="detail-toolbar">
+        <div class="toolbar-left">
+          <button type="button" class="icon-action-button" (click)="goBack()" title="Zurück">
+            <span class="icon">←</span>
+            <span>Zurück</span>
+          </button>
         </div>
 
-        <div class="meta-grid">
-          <div class="meta-label">Von</div>
-          <div class="meta-value">{{ sender }}</div>
+        <div class="toolbar-right">
+          <button
+            *ngIf="showReplyButton"
+            type="button"
+            class="icon-action-button primary-action"
+            (click)="reply()"
+            title="Antworten"
+          >
+            <span class="icon">↩</span>
+            <span>Antworten</span>
+          </button>
+        </div>
+      </div>
 
-          <div class="meta-label">An</div>
-          <div class="meta-value">
-            {{ toRecipients.length > 0 ? toRecipients.join(', ') : '-' }}
+      <div class="subject-row">
+        <h1 class="mail-subject-title">{{ mail.subject || '(ohne Betreff)' }}</h1>
+      </div>
+
+      <div class="mail-header-block">
+        <div class="sender-avatar">
+          {{ senderInitial }}
+        </div>
+
+        <div class="sender-main">
+          <div class="sender-top-line">
+            <span class="sender-name">{{ sender }}</span>
           </div>
 
-          <ng-container *ngIf="ccRecipients.length > 0">
-            <div class="meta-label">Cc</div>
-            <div class="meta-value">{{ ccRecipients.join(', ') }}</div>
-          </ng-container>
+          <div class="recipient-inline-row">
+            <span class="recipient-inline-text">{{ getPrimaryRecipientLabel() }}</span>
 
-          <ng-container *ngIf="bccRecipients.length > 0">
-            <div class="meta-label">Bcc</div>
-            <div class="meta-value">{{ bccRecipients.join(', ') }}</div>
-          </ng-container>
+            <button
+              type="button"
+              class="recipient-toggle-button"
+              (click)="toggleRecipientDetails()"
+              title="Empfängerdetails"
+            >
+              {{ showRecipientDetails ? '▲' : '▼' }}
+            </button>
+          </div>
 
-          <div class="meta-label">Datum</div>
-          <div class="meta-value">{{ formattedDate }}</div>
+          <div class="recipient-dropdown" *ngIf="showRecipientDetails">
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">Von:</span>
+              <span class="recipient-detail-value">{{ sender }}</span>
+            </div>
+
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">An:</span>
+              <span class="recipient-detail-value">
+                {{ toRecipients.length > 0 ? toRecipients.join(', ') : '-' }}
+              </span>
+            </div>
+
+            <div class="recipient-detail-row" *ngIf="ccRecipients.length > 0">
+              <span class="recipient-detail-label">Cc:</span>
+              <span class="recipient-detail-value">{{ ccRecipients.join(', ') }}</span>
+            </div>
+
+            <div class="recipient-detail-row" *ngIf="bccRecipients.length > 0">
+              <span class="recipient-detail-label">Bcc:</span>
+              <span class="recipient-detail-value">{{ bccRecipients.join(', ') }}</span>
+            </div>
+
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">Datum:</span>
+              <span class="recipient-detail-value">{{ formattedDate }}</span>
+            </div>
+
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">Betreff:</span>
+              <span class="recipient-detail-value">{{ mail.subject || '(ohne Betreff)' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-date">
+          {{ formattedDate }}
         </div>
       </div>
 
-      <div class="content-block">
-        {{ currentMail.content }}
+      <div class="mail-body">
+        {{ mail.content }}
       </div>
 
-      <div *ngIf="currentMail.attachments?.length > 0" class="attachments-block">
-        <h4>Anhänge</h4>
+      <div *ngIf="(mail.attachments ?? []).length > 0" class="attachments-section">
+        <h3>Anhänge</h3>
 
         <div class="attachments-list">
           <button
-            *ngFor="let attachment of currentMail.attachments"
+            *ngFor="let attachment of (mail.attachments ?? [])"
             type="button"
             class="attachment-item"
             (click)="downloadAttachment(attachment)"
           >
-            <span class="attachment-name">{{ attachment.fileName }}</span>
+            <div class="attachment-left">
+              <span class="attachment-icon">📎</span>
+              <span class="attachment-name">{{ attachment.fileName }}</span>
+            </div>
+
             <span class="attachment-size">{{ attachment.size }} B</span>
           </button>
         </div>

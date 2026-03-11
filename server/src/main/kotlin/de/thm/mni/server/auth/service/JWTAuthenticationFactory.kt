@@ -19,13 +19,22 @@ object JWTAuthenticationFactory {
             ?.removePrefix(BEARER_PREFIX)
             ?: return null
 
-        // throws if invalid -> we'll just let it bubble (optional: catch & return null)
-        val jwt = runCatching { jwtService.validate(token) }.getOrNull() ?: return null
+        println("JWT FACTORY request: ${request.method} ${request.requestURI}")
+        println("JWT FACTORY token present: true")
+
+        val jwt = try {
+            jwtService.validate(token)
+        } catch (ex: Exception) {
+            println("JWT FACTORY validation failed: ${ex.message}")
+            return null
+        }
+
+        println("JWT FACTORY subject: ${jwt.subject}")
 
         val roles = jwt.getClaim(ROLES_CLAIM)?.asArray(String::class.java) ?: arrayOf("USER")
 
         val userDetails = User.builder()
-            .username(jwt.subject) // we will use this as userId string
+            .username(jwt.subject)
             .password("")
             .roles(*roles)
             .build()

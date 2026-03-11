@@ -4,6 +4,7 @@
   </aside>
 
   <main class="page-content">
+
     <div class="page-header">
       <h2 class="section-title">Entwürfe</h2>
       <p class="section-subtitle">Noch nicht versendete Mails</p>
@@ -14,6 +15,7 @@
     </div>
 
     <section *ngIf="!loading || mails.length > 0" class="panel mail-list-panel">
+
       <p *ngIf="errorMessage" class="error-state">{{ errorMessage }}</p>
 
       <div *ngIf="!loading && !errorMessage && mails.length === 0" class="empty-state">
@@ -21,24 +23,33 @@
       </div>
 
       <div *ngIf="mails.length > 0" class="mail-list">
+
         <button
           class="mail-row"
           *ngFor="let mail of mails"
           (click)="openMail(mail)"
           type="button"
         >
+
           <div class="avatar">
             {{ mail.ownerEmail.charAt(0).toUpperCase() }}
           </div>
 
           <div class="mail-main">
+
             <div class="mail-top">
               <span class="mail-from">{{ mail.ownerEmail }}</span>
               <span class="mail-date">{{ getMailDate(mail) }}</span>
             </div>
 
-            <div class="mail-subject">{{ mail.subject || '(ohne Betreff)' }}</div>
-            <div class="mail-preview">{{ getPreview(mail.content) }}</div>
+            <div class="mail-subject">
+              {{ mail.subject || '(ohne Betreff)' }}
+            </div>
+
+            <div class="mail-preview">
+              {{ getPreview(mail.content) }}
+            </div>
+
           </div>
 
           <div class="mail-meta">
@@ -46,8 +57,22 @@
               {{ getAttachmentCount(mail) }} Anhang
             </span>
           </div>
+
         </button>
+
       </div>
+
     </section>
+
+    <!-- Pagination -->
+    <app-pagination-bar
+      [page]="page"
+      [size]="size"
+      [totalPages]="totalPages"
+      [totalItems]="totalItems"
+      (previous)="previousPage()"
+      (next)="nextPage()"
+    ></app-pagination-bar>
+
   </main>
 </div>

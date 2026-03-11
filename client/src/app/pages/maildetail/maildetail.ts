@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar';
@@ -21,17 +21,20 @@ export class MailDetailPage implements OnInit {
   private mailService = inject(MailService);
   private attachmentService = inject(AttachmentService);
   private composeDialogService = inject(ComposeDialogService);
+  private cdr = inject(ChangeDetectorRef);
 
   mail: MailResponse | null = null;
   errorMessage = '';
   folder: 'INBOX' | 'SENT' | '' = '';
 
   sender = '';
+  senderInitial = '?';
   toRecipients: string[] = [];
   ccRecipients: string[] = [];
   bccRecipients: string[] = [];
   formattedDate = '-';
   showReplyButton = false;
+  showRecipientDetails = false;
 
   ngOnInit(): void {
     this.folder = (this.route.snapshot.queryParamMap.get('folder') as 'INBOX' | 'SENT' | null) ?? '';
@@ -51,22 +54,33 @@ export class MailDetailPage implements OnInit {
     this.mailService.getMailById(id).subscribe({
       next: (mail) => {
         this.mail = mail;
+
         this.sender = mail.fromAddress || mail.ownerEmail || 'Unbekannt';
+        this.senderInitial = this.sender.length > 0 ? this.sender.charAt(0).toUpperCase() : '?';
+
         this.toRecipients = mail.recipients
           .filter((recipient) => recipient.type === 'TO')
           .map((recipient) => recipient.address);
+
         this.ccRecipients = mail.recipients
           .filter((recipient) => recipient.type === 'CC')
           .map((recipient) => recipient.address);
+
         this.bccRecipients = mail.recipients
           .filter((recipient) => recipient.type === 'BCC')
           .map((recipient) => recipient.address);
+
         this.formattedDate = this.formatDate(mail.sentAt || mail.createdAt);
         this.showReplyButton = this.folder === 'INBOX';
+
+        this.cdr.detectChanges();
       },
       error: () => {
         this.errorMessage = 'Mail konnte nicht geladen werden.';
+        this.cdr.detectChanges();
       }
+
+
     });
   }
 
@@ -87,6 +101,10 @@ export class MailDetailPage implements OnInit {
     this.composeDialogService.openReply(this.mail);
   }
 
+  toggleRecipientDetails(): void {
+    this.showRecipientDetails = !this.showRecipientDetails;
+  }
+
   downloadAttachment(attachment: AttachmentResponse): void {
     this.attachmentService.downloadAttachment(attachment.id).subscribe({
       next: (blob) => {
@@ -101,6 +119,18 @@ export class MailDetailPage implements OnInit {
         this.errorMessage = 'Anhang konnte nicht heruntergeladen werden.';
       }
     });
+  }
+
+  getPrimaryRecipientLabel(): string {
+    if (this.folder === 'INBOX') {
+      return 'an mich';
+    }
+
+    if (this.toRecipients.length > 0) {
+      return `an ${this.toRecipients.join(', ')}`;
+    }
+
+    return 'an -';
   }
 
   private formatDate(value: string | null): string {

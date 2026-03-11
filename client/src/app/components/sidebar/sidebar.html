@@ -32,15 +32,39 @@
   </div>
 
   <div class="sidebar-bottom">
-    <a routerLink="/profile" routerLinkActive="active" class="nav-item">
-      <span class="nav-icon">👤</span>
-      <span>Profil</span>
-    </a>
 
-    <button class="logout-button" type="button" (click)="openLogoutDialog()">
-      <span class="nav-icon">⇦</span>
-      <span>Logout</span>
-    </button>
+    <div class="profile-menu">
+
+      <button class="profile-button" (click)="toggleProfileMenu()">
+
+        <div class="profile-avatar">
+          {{ getUserInitial() }}
+        </div>
+
+        <div class="profile-info">
+          <div class="profile-email">{{ getUserEmail() }}</div>
+        </div>
+
+        <span class="profile-arrow">
+        {{ showProfileMenu ? '▲' : '▼' }}
+      </span>
+
+      </button>
+
+      <div class="profile-dropdown" *ngIf="showProfileMenu">
+
+        <a routerLink="/profile" class="dropdown-item">
+          👤 Profil
+        </a>
+
+        <button class="dropdown-item logout-item" (click)="openLogoutDialog()">
+          ⎋ Abmelden
+        </button>
+
+      </div>
+
+    </div>
+
   </div>
 
   <div class="dialog-backdrop" *ngIf="showLogoutDialog">

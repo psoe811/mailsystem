@@ -46,7 +46,7 @@ class InternalTransmissionService(
             inboxMail.metaData = MailMetaData(
                 createdAt = LocalDateTime.now(),
                 updatedAt = LocalDateTime.now(),
-                sentAt = sentMail.metaData?.sentAt,
+                sentAt = LocalDateTime.now(),
                 status = MailStatus.SENT,
                 source = MailSource.EXTERN,
                 fromAddress = senderEmail,

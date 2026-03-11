@@ -6,11 +6,12 @@ import { MailService } from '../../core/services/mail.service';
 import { MailListResponse } from '../../models/mail/mail-list-response';
 import { MailResponse } from '../../models/mail/mail-response';
 import { ComposeDialogService } from '../../core/services/compose-dialog.service';
+import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar';
 
 @Component({
   selector: 'app-drafts',
   standalone: true,
-  imports: [CommonModule, SidebarComponent],
+  imports: [CommonModule, SidebarComponent, PaginationBarComponent],
   templateUrl: './drafts.html',
   styleUrl: './drafts.css'
 })
@@ -21,13 +22,12 @@ export class DraftsPage implements OnInit {
   mails: MailResponse[] = [];
   loading = false;
   errorMessage = '';
+  page = 0;
+  size = 20;
+  totalPages = 0;
+  totalItems = 0;
 
   ngOnInit(): void {
-    const cached: MailResponse[] = this.mailService.getCachedFolderMails('DRAFTS');
-    if (cached.length > 0) {
-      this.mails = cached;
-    }
-
     this.loadDrafts();
   }
 
@@ -38,18 +38,22 @@ export class DraftsPage implements OnInit {
 
     this.errorMessage = '';
 
-    this.mailService.getDraftsFromCacheOrLoad()
+    this.mailService.getDrafts(this.page, this.size)
       .pipe(
-        finalize((): void => {
+        finalize(() => {
           this.loading = false;
         })
       )
       .subscribe({
-        next: (response: MailListResponse): void => {
+        next: (response) => {
           this.mails = Array.isArray(response?.items) ? response.items : [];
+          this.page = response.page;
+          this.size = response.size;
+          this.totalPages = response.totalPages;
+          this.totalItems = response.totalItems;
         },
-        error: (): void => {
-          this.errorMessage = 'Entwürfe konnten nicht geladen werden.';
+        error: () => {
+          this.errorMessage = 'Gesendet konnte nicht geladen werden.';
         }
       });
   }
@@ -69,5 +73,23 @@ export class DraftsPage implements OnInit {
 
   getMailDate(mail: MailResponse): string {
     return mail.updatedAt || mail.createdAt || '';
+  }
+
+  nextPage(): void {
+    if (this.page + 1 >= this.totalPages) {
+      return;
+    }
+
+    this.page++;
+    this.loadDrafts();
+  }
+
+  previousPage(): void {
+    if (this.page === 0) {
+      return;
+    }
+
+    this.page--;
+    this.loadDrafts();
   }
 }

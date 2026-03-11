@@ -1,0 +1,25 @@
+<div class="pagination-bar" *ngIf="totalItems > 0">
+  <span class="pagination-range">
+    {{ getPageStart() }}–{{ getPageEnd() }} von {{ totalItems }}
+  </span>
+
+  <div class="pagination-actions">
+    <button
+      type="button"
+      class="pagination-icon-button"
+      (click)="onPrevious()"
+      [disabled]="page === 0"
+    >
+      ‹
+    </button>
+
+    <button
+      type="button"
+      class="pagination-icon-button"
+      (click)="onNext()"
+      [disabled]="page + 1 >= totalPages"
+    >
+      ›
+    </button>
+  </div>
+</div>

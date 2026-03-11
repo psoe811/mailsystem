@@ -39,4 +39,19 @@ export class SidebarComponent {
     this.showLogoutDialog = false;
     this.router.navigate(['/login']);
   }
+
+  showProfileMenu = false;
+
+  toggleProfileMenu(): void {
+    this.showProfileMenu = !this.showProfileMenu;
+  }
+
+  getUserEmail(): string {
+    return this.authService.getUserEmailFromToken() || 'user@mail.com';
+  }
+
+  getUserInitial(): string {
+    const email = this.getUserEmail();
+    return email.length > 0 ? email.charAt(0).toUpperCase() : 'U';
+  }
 }

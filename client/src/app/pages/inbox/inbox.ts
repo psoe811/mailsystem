@@ -6,11 +6,12 @@ import { SidebarComponent } from '../../components/sidebar/sidebar';
 import { MailService } from '../../core/services/mail.service';
 import { MailListResponse } from '../../models/mail/mail-list-response';
 import { MailResponse } from '../../models/mail/mail-response';
+import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar';
 
 @Component({
   selector: 'app-inbox',
   standalone: true,
-  imports: [CommonModule, SidebarComponent],
+  imports: [CommonModule, SidebarComponent, PaginationBarComponent],
   templateUrl: './inbox.html',
   styleUrl: './inbox.css'
 })
@@ -22,12 +23,12 @@ export class InboxPage implements OnInit {
   loading = false;
   errorMessage = '';
 
-  ngOnInit(): void {
-    const cached: MailResponse[] = this.mailService.getCachedFolderMails('INBOX');
-    if (cached.length > 0) {
-      this.mails = cached;
-    }
+  page = 0;
+  size = 20;
+  totalPages = 0;
+  totalItems = 0;
 
+  ngOnInit(): void {
     this.loadInbox();
   }
 
@@ -38,7 +39,7 @@ export class InboxPage implements OnInit {
 
     this.errorMessage = '';
 
-    this.mailService.getInboxFromCacheOrLoad()
+    this.mailService.getInbox(this.page, this.size)
       .pipe(
         finalize((): void => {
           this.loading = false;
@@ -47,6 +48,10 @@ export class InboxPage implements OnInit {
       .subscribe({
         next: (response: MailListResponse): void => {
           this.mails = Array.isArray(response?.items) ? response.items : [];
+          this.page = response.page;
+          this.size = response.size;
+          this.totalPages = response.totalPages;
+          this.totalItems = response.totalItems;
         },
         error: (error: { status?: number }): void => {
           if (error.status === 401) {
@@ -62,6 +67,24 @@ export class InboxPage implements OnInit {
           this.errorMessage = 'Posteingang konnte nicht geladen werden.';
         }
       });
+  }
+
+  nextPage(): void {
+    if (this.page + 1 >= this.totalPages) {
+      return;
+    }
+
+    this.page++;
+    this.loadInbox();
+  }
+
+  previousPage(): void {
+    if (this.page === 0) {
+      return;
+    }
+
+    this.page--;
+    this.loadInbox();
   }
 
   openMail(mail: MailResponse): void {
