@@ -143,19 +143,19 @@
 
 .recipient-detail-row {
   display: grid;
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 110px 1fr;
   gap: 10px;
-  padding: 4px 0;
+  align-items: start;
+  margin-bottom: 6px;
 }
 
 .recipient-detail-label {
   font-weight: 700;
-  color: var(--text);
+  white-space: nowrap;
 }
 
 .recipient-detail-value {
-  color: var(--text-muted);
-  word-break: break-word;
+  min-width: 0;
 }
 
 .header-date {

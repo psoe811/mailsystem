@@ -5,9 +5,9 @@ import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 
 data class MailRecipientDto(
-    @field:NotBlank(message = "Recipient address must not be blank")
-    @field:Email(message = "Recipient address must be a valid email")
-    val address: String,
+    @field:NotBlank(message = "Bitte geben Sie eine E-Mail-Adresse an")
+    @field:Email(message = "Bitte geben Sie eine gültige E-Mail-Adresse an.")
 
+    val address: String,
     val type: MailRecipientType
 )

@@ -23,7 +23,7 @@ class RestAuthenticationEntryPoint(
         val error = ApiError(
             status = HttpStatus.UNAUTHORIZED.value(),
             error = "Unauthorized",
-            message = "Authentication required",
+            message = "Authentifizierung erforderlich.",
             path = request.requestURI
         )
 

@@ -23,7 +23,7 @@ class RestAccessDeniedHandler(
         val error = ApiError(
             status = HttpStatus.FORBIDDEN.value(),
             error = "Forbidden",
-            message = "Access denied",
+            message = "Zugriff verweigert.",
             path = request.requestURI
         )
 

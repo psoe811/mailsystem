@@ -29,9 +29,12 @@ export class MailDetailPage implements OnInit {
 
   sender = '';
   senderInitial = '?';
+  sentAtFormatted = '-';
+  statusLabel = '-';
   toRecipients: string[] = [];
   ccRecipients: string[] = [];
   bccRecipients: string[] = [];
+  replyToRecipients: string[] = [];
   formattedDate = '-';
   showReplyButton = false;
   showRecipientDetails = false;
@@ -71,7 +74,10 @@ export class MailDetailPage implements OnInit {
           .map((recipient) => recipient.address);
 
         this.formattedDate = this.formatDate(mail.sentAt || mail.createdAt);
+        this.sentAtFormatted = this.formatDate(mail.sentAt);
+        this.statusLabel = this.formatStatus(mail.status);
         this.showReplyButton = this.folder === 'INBOX';
+
 
         this.cdr.detectChanges();
       },
@@ -142,5 +148,18 @@ export class MailDetailPage implements OnInit {
       dateStyle: 'medium',
       timeStyle: 'short'
     }).format(new Date(value));
+  }
+
+  private formatStatus(status: string | null): string {
+    switch (status) {
+      case 'DRAFT':
+        return 'Entwurf';
+      case 'PENDING':
+        return 'Wird gesendet';
+      case 'SENT':
+        return 'Gesendet';
+      default:
+        return status ?? '-';
+    }
   }
 }

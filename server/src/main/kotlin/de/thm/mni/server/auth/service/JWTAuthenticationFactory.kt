@@ -19,9 +19,6 @@ object JWTAuthenticationFactory {
             ?.removePrefix(BEARER_PREFIX)
             ?: return null
 
-        println("JWT FACTORY request: ${request.method} ${request.requestURI}")
-        println("JWT FACTORY token present: true")
-
         val jwt = try {
             jwtService.validate(token)
         } catch (ex: Exception) {

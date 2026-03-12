@@ -1,4 +1,4 @@
-package de.thm.mni.server.util
+package de.thm.mni.server.auth.security
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder

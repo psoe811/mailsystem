@@ -8,7 +8,7 @@
       type="button"
       class="pagination-icon-button"
       (click)="onPrevious()"
-      [disabled]="page === 0"
+      [disabled]="loading || page === 0"
     >
       ‹
     </button>
@@ -17,7 +17,7 @@
       type="button"
       class="pagination-icon-button"
       (click)="onNext()"
-      [disabled]="page + 1 >= totalPages"
+      [disabled]="loading || page + 1 >= totalPages"
     >
       ›
     </button>

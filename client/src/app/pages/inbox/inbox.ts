@@ -1,6 +1,14 @@
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  ChangeDetectorRef,
+  ElementRef,
+  ViewChild
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar';
 import { MailService } from '../../core/services/mail.service';
@@ -15,9 +23,14 @@ import { PaginationBarComponent } from '../../components/pagination-bar/paginati
   templateUrl: './inbox.html',
   styleUrl: './inbox.css'
 })
-export class InboxPage implements OnInit {
+export class InboxPage implements OnInit, OnDestroy {
   private mailService = inject(MailService);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+
+  private loadSubscription?: Subscription;
+
+  @ViewChild('mailListPanel') mailListPanel?: ElementRef<HTMLElement>;
 
   mails: MailResponse[] = [];
   loading = false;
@@ -29,20 +42,34 @@ export class InboxPage implements OnInit {
   totalItems = 0;
 
   ngOnInit(): void {
-    this.loadInbox();
+    this.loadInbox(this.page);
   }
 
-  loadInbox(): void {
-    if (this.mails.length === 0) {
-      this.loading = true;
-    }
+  ngOnDestroy(): void {
+    this.loadSubscription?.unsubscribe();
+  }
 
+  private scrollToTop(): void {
+    requestAnimationFrame(() => {
+      const pageContent = document.querySelector('.page-content') as HTMLElement | null;
+      pageContent?.scrollTo({ top: 0, behavior: 'auto' });
+
+      this.mailListPanel?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }
+
+  loadInbox(targetPage: number): void {
+    this.loadSubscription?.unsubscribe();
+
+    this.loading = true;
     this.errorMessage = '';
+    this.cdr.detectChanges();
 
-    this.mailService.getInbox(this.page, this.size)
+    this.loadSubscription = this.mailService.getInbox(targetPage, this.size)
       .pipe(
         finalize((): void => {
           this.loading = false;
+          this.cdr.detectChanges();
         })
       )
       .subscribe({
@@ -52,39 +79,43 @@ export class InboxPage implements OnInit {
           this.size = response.size;
           this.totalPages = response.totalPages;
           this.totalItems = response.totalItems;
+
+          this.cdr.detectChanges();
+          this.scrollToTop();
         },
         error: (error: { status?: number }): void => {
           if (error.status === 401) {
             this.errorMessage = 'Nicht eingeloggt oder Token ungültig.';
+            this.cdr.detectChanges();
             return;
           }
 
           if (error.status === 403) {
             this.errorMessage = 'Kein Zugriff.';
+            this.cdr.detectChanges();
             return;
           }
 
           this.errorMessage = 'Posteingang konnte nicht geladen werden.';
+          this.cdr.detectChanges();
         }
       });
   }
 
   nextPage(): void {
-    if (this.page + 1 >= this.totalPages) {
+    if (this.loading || this.page + 1 >= this.totalPages) {
       return;
     }
 
-    this.page++;
-    this.loadInbox();
+    this.loadInbox(this.page + 1);
   }
 
   previousPage(): void {
-    if (this.page === 0) {
+    if (this.loading || this.page === 0) {
       return;
     }
 
-    this.page--;
-    this.loadInbox();
+    this.loadInbox(this.page - 1);
   }
 
   openMail(mail: MailResponse): void {
@@ -112,6 +143,22 @@ export class InboxPage implements OnInit {
   }
 
   getMailDate(mail: MailResponse): string {
-    return mail.sentAt || mail.createdAt || '';
+    const value = mail.sentAt || mail.createdAt;
+
+    if (!value) {
+      return '';
+    }
+
+    return new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(value));
+  }
+
+  trackMail(index: number, mail: MailResponse): string {
+    return mail.id;
   }
 }

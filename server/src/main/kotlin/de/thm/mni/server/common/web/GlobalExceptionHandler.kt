@@ -22,7 +22,7 @@ class GlobalExceptionHandler {
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = ex.reason,
+                    message = ex.reason ?: "Anfrage konnte nicht verarbeitet werden.",
                     path = req.requestURI
                 )
             )
@@ -31,17 +31,22 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidation(ex: MethodArgumentNotValidException, req: HttpServletRequest): ResponseEntity<ApiError> {
         val errors = ex.bindingResult.fieldErrors.map {
-            ValidationError(field = it.field, message = it.defaultMessage)
+            ValidationError(
+                field = it.field,
+                message = translateValidationMessage(it.field, it.defaultMessage)
+            )
         }
 
         val status = HttpStatus.BAD_REQUEST
+        val mainMessage = errors.firstOrNull()?.message ?: "Bitte überprüfen Sie Ihre Eingaben."
+
         return ResponseEntity
             .status(status)
             .body(
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = "Validation failed",
+                    message = mainMessage,
                     path = req.requestURI,
                     validationErrors = errors
                 )
@@ -51,20 +56,23 @@ class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException::class)
     fun handleConstraintViolation(ex: ConstraintViolationException, req: HttpServletRequest): ResponseEntity<ApiError> {
         val errors = ex.constraintViolations.map {
+            val field = it.propertyPath.toString()
             ValidationError(
-                field = it.propertyPath.toString(),
-                message = it.message
+                field = field,
+                message = translateValidationMessage(field, it.message)
             )
         }
 
         val status = HttpStatus.BAD_REQUEST
+        val mainMessage = errors.firstOrNull()?.message ?: "Bitte überprüfen Sie Ihre Eingaben."
+
         return ResponseEntity
             .status(status)
             .body(
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = "Validation failed",
+                    message = mainMessage,
                     path = req.requestURI,
                     validationErrors = errors
                 )
@@ -80,7 +88,7 @@ class GlobalExceptionHandler {
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = ex.message,
+                    message = ex.message ?: "Ungültige Anfrage.",
                     path = req.requestURI
                 )
             )
@@ -95,7 +103,7 @@ class GlobalExceptionHandler {
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = ex.message,
+                    message = ex.message ?: "Aktion konnte im aktuellen Zustand nicht ausgeführt werden.",
                     path = req.requestURI
                 )
             )
@@ -110,7 +118,7 @@ class GlobalExceptionHandler {
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = "Forbidden",
+                    message = "Sie haben keinen Zugriff auf diese Ressource.",
                     path = req.requestURI
                 )
             )
@@ -125,9 +133,47 @@ class GlobalExceptionHandler {
                 ApiError(
                     status = status.value(),
                     error = status.toString(),
-                    message = "Unexpected error",
+                    message = "Es ist ein unerwarteter Fehler aufgetreten.",
                     path = req.requestURI
                 )
             )
+    }
+
+    private fun translateValidationMessage(field: String, originalMessage: String?): String {
+        val message = originalMessage ?: return "Bitte überprüfen Sie Ihre Eingaben."
+
+        return when {
+            message.contains("must be a valid email", ignoreCase = true) &&
+                    field.contains("replyTo", ignoreCase = true) ->
+                "Bitte geben Sie bei Reply-To eine gültige E-Mail-Adresse an."
+
+            message.contains("must be a valid email", ignoreCase = true) &&
+                    field.contains("to", ignoreCase = true) ->
+                "Bitte geben Sie beim Empfänger eine gültige E-Mail-Adresse an."
+
+            message.contains("must be a valid email", ignoreCase = true) &&
+                    field.contains("cc", ignoreCase = true) ->
+                "Bitte geben Sie bei Cc eine gültige E-Mail-Adresse an."
+
+            message.contains("must be a valid email", ignoreCase = true) &&
+                    field.contains("bcc", ignoreCase = true) ->
+                "Bitte geben Sie bei Bcc eine gültige E-Mail-Adresse an."
+
+            message.contains("must be a valid email", ignoreCase = true) ->
+                "Bitte geben Sie eine gültige E-Mail-Adresse an."
+
+            message.contains("must not be blank", ignoreCase = true) &&
+                    field.contains("subject", ignoreCase = true) ->
+                "Bitte geben Sie einen Betreff ein."
+
+            message.contains("must not be blank", ignoreCase = true) &&
+                    field.contains("content", ignoreCase = true) ->
+                "Bitte geben Sie einen Inhalt ein."
+
+            message.contains("must not be blank", ignoreCase = true) ->
+                "Dieses Feld darf nicht leer sein."
+
+            else -> message
+        }
     }
 }

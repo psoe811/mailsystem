@@ -1,4 +1,4 @@
-package de.thm.mni.server.auth.api
+package de.thm.mni.server.auth.web
 
 import de.thm.mni.server.auth.service.JwtService
 import de.thm.mni.server.user.service.UserService
@@ -8,8 +8,8 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 
-private const val INVALID_CREDENTIALS = "Invalid Credentials"
-private const val EMAIL_ALREADY_EXISTS = "Email already exists"
+private const val INVALID_CREDENTIALS = "E-Mail oder Passwort ist ungültig."
+private const val EMAIL_ALREADY_EXISTS = "Diese E-Mail-Adresse ist bereits registriert."
 
 @RestController
 class AuthController(
@@ -35,7 +35,7 @@ class AuthController(
             ?.takeIf { encoder.matches(login.password, it.passwordHash) }
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS)
 
-        val subject = user.id?.toString() ?: throw IllegalStateException("User has no id")
+        val subject = user.id?.toString() ?: throw IllegalStateException("Der Benutzer hat keine ID.")
         return TokenResponse(jwtService.createToken(subject, user.email))
     }
 }

@@ -6,6 +6,7 @@ export interface ComposePrefill {
   to?: string;
   cc?: string;
   bcc?: string;
+  replyTo?: string;
   subject?: string;
   content?: string;
 }
@@ -45,8 +46,18 @@ export class ComposeDialogService {
   }
 
   openReply(mail: MailResponse): void {
-    const replyAddress = mail.fromAddress || '';
+
+    const replyToRecipient = mail.recipients.find(
+      r => r.type === 'REPLY_TO'
+    );
+
+    const replyAddress =
+      replyToRecipient?.address ||
+      mail.fromAddress ||
+      '';
+
     const originalSubject = (mail.subject || '').trim();
+
     const replySubject = originalSubject.toUpperCase().startsWith('RE:')
       ? originalSubject
       : `RE: ${originalSubject || '(ohne Betreff)'}`;

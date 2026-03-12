@@ -8,6 +8,23 @@
       </button>
     </div>
 
+    <div *ngIf="currentDraft" class="draft-meta-strip">
+      <div class="draft-meta-item">
+        <span class="draft-meta-label">Status:</span>
+        <span class="draft-meta-value">{{ draftStatusLabel }}</span>
+      </div>
+
+      <div class="draft-meta-item">
+        <span class="draft-meta-label">Erstellt am:</span>
+        <span class="draft-meta-value">{{ draftCreatedAt }}</span>
+      </div>
+
+      <div class="draft-meta-item">
+        <span class="draft-meta-label">Zuletzt geändert:</span>
+        <span class="draft-meta-value">{{ draftUpdatedAt }}</span>
+      </div>
+    </div>
+
     <div class="compose-body">
       <div class="row recipient-row">
         <label for="to">An</label>
@@ -24,6 +41,9 @@
           </button>
           <button type="button" class="link-button" (click)="toggleBcc()">
             Bcc
+          </button>
+          <button type="button" class="link-button" (click)="toggleReplyTo()">
+            Reply-To
           </button>
         </div>
       </div>
@@ -45,6 +65,16 @@
           type="text"
           [(ngModel)]="bcc"
           placeholder="bcc@mail.de"
+        />
+      </div>
+
+      <div *ngIf="showReplyTo" class="row">
+        <label for="replyTo">Reply-To</label>
+        <input
+          id="replyTo"
+          type="text"
+          [(ngModel)]="replyTo"
+          placeholder="replyto@mail.de"
         />
       </div>
 

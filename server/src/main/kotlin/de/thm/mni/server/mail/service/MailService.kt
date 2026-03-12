@@ -32,7 +32,7 @@ class MailService(
         val ownerId = CurrentUser.id()
 
         val owner = userRepository.findById(ownerId).orElse(null)
-            ?: throw IllegalArgumentException("User not found: $ownerId")
+            ?: throw IllegalArgumentException("Benutzer wurde nicht gefunden: $ownerId")
 
         validateRecipients(request.recipients)
 
@@ -74,16 +74,22 @@ class MailService(
 
         return when (folder) {
             MailFolder.DRAFTS ->
-                mailRepository.findAllByOwnerIdAndMetaData_Status(ownerId, MailStatus.DRAFT, pageable)
+                mailRepository.findDraftsOrdered(ownerId, MailStatus.DRAFT, pageable)
 
             MailFolder.SENT ->
-                mailRepository.findAllByOwnerIdAndMetaData_StatusAndMetaData_Source(
-                    ownerId, MailStatus.SENT, MailSource.INTERN, pageable
+                mailRepository.findMailsOrderedBySentAt(
+                    ownerId,
+                    MailStatus.SENT,
+                    MailSource.INTERN,
+                    pageable
                 )
 
             MailFolder.INBOX ->
-                mailRepository.findAllByOwnerIdAndMetaData_StatusAndMetaData_Source(
-                    ownerId, MailStatus.SENT, MailSource.EXTERN, pageable
+                mailRepository.findMailsOrderedBySentAt(
+                    ownerId,
+                    MailStatus.SENT,
+                    MailSource.EXTERN,
+                    pageable
                 )
         }
     }
@@ -96,8 +102,7 @@ class MailService(
         requireOwner(mail)
 
         if (mail.metaData?.status == MailStatus.SENT) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Sent mails are read-only")
-        }
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Gesendete Mails können nicht mehr bearbeitet werden.")        }
 
         request.subject?.let { newSubject ->
             requireNonBlank("subject", newSubject)
@@ -143,32 +148,31 @@ class MailService(
     @Transactional
     fun sendMail(id: UUID): Mail {
         val mail = mailRepository.findById(id).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail wurde nicht gefunden.")
 
         requireOwner(mail)
 
-        val meta = mail.metaData ?: throw ResponseStatusException(
-            HttpStatus.CONFLICT,
-            "Mail has no metadata"
-        )
+        val meta = mail.metaData ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Die Mail enthält keine Metadaten.")
+
 
         if (meta.status == MailStatus.SENT) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Mail already sent")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Die Mail wurde bereits gesendet.")
         }
 
         if (meta.status == MailStatus.PENDING) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Mail is already being sent")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Die Mail wurde bereits gesendet.")
         }
 
         if (mail.recipients.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Mail has no recipients")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Die Mail hat keine Empfänger.")
         }
+
+        validateCurrentRecipients(mail)
 
         mailTransmissionStateService.markPending(id)
 
         val refreshedMail = mailRepository.findById(id).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found after pending update")
-        }
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Die Mail wurde nach der Statusänderung nicht gefunden.")        }
 
         val senderEmail = refreshedMail.owner.email
         asyncMailTransmissionService.sendMailAsync(refreshedMail.id!!, senderEmail)
@@ -178,7 +182,7 @@ class MailService(
 
     fun deleteMail(id: UUID) {
         val mail = mailRepository.findById(id).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found: $id")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail wurde nicht gefunden: $id")
 
         requireOwner(mail)
 
@@ -186,7 +190,13 @@ class MailService(
     }
 
     private fun requireNonBlank(fieldName: String, value: String) {
-        require(value.isNotBlank()) { "$fieldName must not be blank" }
+        require(value.isNotBlank()) {
+            when (fieldName) {
+                "subject" -> "Der Betreff darf nicht leer sein."
+                "content" -> "Der Inhalt darf nicht leer sein."
+                else -> "Das Feld '$fieldName' darf nicht leer sein."
+            }
+        }
     }
 
 
@@ -194,10 +204,10 @@ class MailService(
     private fun requireOwner(mail: Mail) {
         val currentUserId = CurrentUser.id()
         val ownerId = mail.owner.id
-            ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Mail owner has no id")
+            ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Der Besitzer der Mail hat keine ID.")
 
         if (ownerId != currentUserId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Forbidden")
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Zugriff verweigert.")
         }
     }
 
@@ -215,12 +225,17 @@ class MailService(
         if (!hasRealRecipient) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "At least one TO, CC or BCC recipient is required"
+                "Bitte geben Sie mindestens einen Empfänger in An, Cc oder Bcc an."
             )
         }
 
         val missingUsers = recipients
-            .filter { it.type == MailRecipientType.TO || it.type == MailRecipientType.CC || it.type == MailRecipientType.BCC }
+            .filter {
+                it.type == MailRecipientType.TO ||
+                        it.type == MailRecipientType.CC ||
+                        it.type == MailRecipientType.BCC ||
+                        it.type == MailRecipientType.REPLY_TO
+            }
             .map { it.address.trim().lowercase() }
             .distinct()
             .filter { userRepository.findByEmail(it) == null }
@@ -228,7 +243,34 @@ class MailService(
         if (missingUsers.isNotEmpty()) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Recipient does not exist: ${missingUsers.joinToString(", ")}"
+                "Empfängeradresse existiert nicht ${missingUsers.joinToString(", ")}"
+            )
+        }
+    }
+
+    private fun validateCurrentRecipients(mail: Mail) {
+        val realRecipients = mail.recipients.filter {
+            it.type == MailRecipientType.TO ||
+                    it.type == MailRecipientType.CC ||
+                    it.type == MailRecipientType.BCC
+        }
+
+        if (realRecipients.isEmpty()) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "At least one TO, CC or BCC recipient is required"
+            )
+        }
+
+        val missingUsers = realRecipients
+            .map { it.address.trim().lowercase() }
+            .distinct()
+            .filter { userRepository.findByEmail(it) == null }
+
+        if (missingUsers.isNotEmpty()) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Empfänger existiert nicht: ${missingUsers.joinToString(", ")}"
             )
         }
     }

@@ -26,16 +26,25 @@ class InternalTransmissionService(
         val senderEmail = sentMail.owner.email
         val originalMailId = sentMail.id ?: return
 
-        // Attachments einmal laden
         val originalAttachments = attachmentRepository.findAllByMail_Id(originalMailId)
 
-        sentMail.recipients
-            .filter {
-                it.type == MailRecipientType.TO ||
-                        it.type == MailRecipientType.CC ||
-                        it.type == MailRecipientType.BCC }
-            .forEach { r ->
-            val recipientUser = userRepository.findByEmail(r.address) ?: return@forEach
+        val deliveryRecipients = sentMail.recipients.filter {
+            it.type == MailRecipientType.TO ||
+                    it.type == MailRecipientType.CC ||
+                    it.type == MailRecipientType.BCC
+        }
+
+        val visibleRecipients = sentMail.recipients.filter {
+            it.type == MailRecipientType.TO ||
+                    it.type == MailRecipientType.CC
+        }
+
+        val replyToRecipients = sentMail.recipients.filter {
+            it.type == MailRecipientType.REPLY_TO
+        }
+
+        deliveryRecipients.forEach { actualRecipient ->
+            val recipientUser = userRepository.findByEmail(actualRecipient.address) ?: return@forEach
 
             val inboxMail = Mail(
                 subject = sentMail.subject,
@@ -53,18 +62,30 @@ class InternalTransmissionService(
                 mail = inboxMail
             )
 
-            // optional: was du aktuell machst (Empfänger in Inbox speichern)
-            inboxMail.recipients.add(
-                MailRecipient(
-                    address = recipientUser.email,
-                    type = r.type,
-                    mail = inboxMail
+            // Sichtbare Empfänger übernehmen: TO + CC
+            visibleRecipients.forEach { visibleRecipient ->
+                inboxMail.recipients.add(
+                    MailRecipient(
+                        address = visibleRecipient.address,
+                        type = visibleRecipient.type,
+                        mail = inboxMail
+                    )
                 )
-            )
+            }
+
+            // Reply-To ebenfalls übernehmen
+            replyToRecipients.forEach { replyTo ->
+                inboxMail.recipients.add(
+                    MailRecipient(
+                        address = replyTo.address,
+                        type = MailRecipientType.REPLY_TO,
+                        mail = inboxMail
+                    )
+                )
+            }
 
             mailRepository.save(inboxMail)
 
-            // Attachments kopieren
             originalAttachments.forEach { a ->
                 val copy = Attachment(
                     mediaType = a.mediaType,

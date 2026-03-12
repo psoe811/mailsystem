@@ -1,12 +1,20 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  ChangeDetectorRef,
+  ElementRef,
+  ViewChild
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { SidebarComponent } from '../../components/sidebar/sidebar';
 import { MailService } from '../../core/services/mail.service';
 import { MailListResponse } from '../../models/mail/mail-list-response';
 import { MailResponse } from '../../models/mail/mail-response';
-import {PaginationBarComponent} from '../../components/pagination-bar/pagination-bar';
+import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar';
 
 @Component({
   selector: 'app-sent',
@@ -15,10 +23,14 @@ import {PaginationBarComponent} from '../../components/pagination-bar/pagination
   templateUrl: './sent.html',
   styleUrl: './sent.css'
 })
-export class SentPage implements OnInit {
+export class SentPage implements OnInit, OnDestroy {
   private mailService = inject(MailService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+
+  private loadSubscription?: Subscription;
+
+  @ViewChild('mailListPanel') mailListPanel?: ElementRef<HTMLElement>;
 
   mails: MailResponse[] = [];
   loading = false;
@@ -30,74 +42,68 @@ export class SentPage implements OnInit {
   totalItems = 0;
 
   ngOnInit(): void {
-    this.loadSent();
+    this.loadSent(this.page);
   }
 
-  loadSent(): void {
-    if (this.mails.length === 0) {
-      this.loading = true;
-    }
+  ngOnDestroy(): void {
+    this.loadSubscription?.unsubscribe();
+  }
 
+  private scrollToTop(): void {
+    requestAnimationFrame(() => {
+      const pageContent = document.querySelector('.page-content') as HTMLElement | null;
+      pageContent?.scrollTo({ top: 0, behavior: 'auto' });
+
+      this.mailListPanel?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }
+
+  loadSent(targetPage: number): void {
+    this.loadSubscription?.unsubscribe();
+
+    this.loading = true;
     this.errorMessage = '';
+    this.cdr.detectChanges();
 
-    this.mailService.getSent(this.page, this.size)
+    this.loadSubscription = this.mailService.getSent(targetPage, this.size)
       .pipe(
         finalize(() => {
           this.loading = false;
+          this.cdr.detectChanges();
         })
       )
       .subscribe({
         next: (response: MailListResponse) => {
-          console.log('PAGE RESPONSE page=', response.page);
-          console.log('PAGE RESPONSE ids=', response.items.map(mail => mail.id).join(', '));
-          console.log('PAGE RESPONSE subjects=', response.items.map(mail => mail.subject).join(' | '));
-          console.log(
-            'PAGE RESPONSE dates=',
-            response.items.map(mail => mail.sentAt || mail.createdAt).join(' | ')
-          );
-
-          this.mails = Array.isArray(response?.items) ? response.items : [];
-
-          console.log(
-            'CURRENT mails after set =',
-            this.mails.map(mail => ({
-              id: mail.id,
-              subject: mail.subject
-            }))
-          );
-
           this.mails = Array.isArray(response?.items) ? response.items : [];
           this.page = response.page;
           this.size = response.size;
           this.totalPages = response.totalPages;
           this.totalItems = response.totalItems;
+
+          this.cdr.detectChanges();
+          this.scrollToTop();
         },
         error: () => {
           this.errorMessage = 'Gesendet konnte nicht geladen werden.';
+          this.cdr.detectChanges();
         }
       });
   }
 
   nextPage(): void {
-    if (this.page + 1 >= this.totalPages) {
+    if (this.loading || this.page + 1 >= this.totalPages) {
       return;
     }
 
-    console.log('NEXT PAGE CLICK before', this.page);
-    this.page++;
-    console.log('NEXT PAGE CLICK after', this.page);
-    this.loadSent(); // oder loadInbox / loadDrafts
+    this.loadSent(this.page + 1);
   }
 
   previousPage(): void {
-    if (this.page === 0) {
+    if (this.loading || this.page === 0) {
       return;
     }
 
-    console.log('PREVIOUS PAGE CLICK before', this.page);
-    this.page--;
-    console.log('PREVIOUS PAGE CLICK after', this.page);
-    this.loadSent(); // oder loadInbox / loadDrafts
+    this.loadSent(this.page - 1);
   }
 
   openMail(mail: MailResponse): void {
@@ -116,7 +122,19 @@ export class SentPage implements OnInit {
   }
 
   getMailDate(mail: MailResponse): string {
-    return mail.sentAt || mail.createdAt || '';
+    const value = mail.sentAt || mail.createdAt;
+
+    if (!value) {
+      return '';
+    }
+
+    return new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(value));
   }
 
   trackMail(index: number, mail: MailResponse): string {

@@ -81,15 +81,26 @@
               <span class="recipient-detail-value">{{ bccRecipients.join(', ') }}</span>
             </div>
 
-            <div class="recipient-detail-row">
-              <span class="recipient-detail-label">Datum:</span>
-              <span class="recipient-detail-value">{{ formattedDate }}</span>
+            <div class="recipient-detail-row" *ngIf="replyToRecipients.length > 0">
+              <span class="recipient-detail-label">Reply-To:</span>
+              <span class="recipient-detail-value">{{ replyToRecipients.join(', ') }}</span>
             </div>
 
             <div class="recipient-detail-row">
               <span class="recipient-detail-label">Betreff:</span>
               <span class="recipient-detail-value">{{ mail.subject || '(ohne Betreff)' }}</span>
             </div>
+
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">Gesendet am:</span>
+              <span class="recipient-detail-value">{{ sentAtFormatted }}</span>
+            </div>
+
+            <div class="recipient-detail-row">
+              <span class="recipient-detail-label">Status:</span>
+              <span class="recipient-detail-value">{{ statusLabel }}</span>
+            </div>
+
           </div>
         </div>
 

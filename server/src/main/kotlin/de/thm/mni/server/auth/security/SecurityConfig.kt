@@ -1,6 +1,6 @@
 package de.thm.mni.server.auth.security
 
-import de.thm.mni.server.util.SaltPepperPasswordEncoder
+import de.thm.mni.server.auth.security.SaltPepperPasswordEncoder
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

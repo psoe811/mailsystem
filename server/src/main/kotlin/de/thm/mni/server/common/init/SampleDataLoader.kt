@@ -27,7 +27,19 @@ class SampleDataLoader(
             passwordHash = passwordEncoder.encode("test123")
         )
 
+        val oyono = User(
+            email = "oyono@test.de",
+            passwordHash = passwordEncoder.encode("test123")
+        )
+
+        val essam = User(
+            email = "essam@test.de",
+            passwordHash = passwordEncoder.encode("test123")
+        )
+
         userRepository.save(pierre)
         userRepository.save(simon)
+        userRepository.save(oyono)
+        userRepository.save(essam)
     }
 }

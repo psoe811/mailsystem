@@ -20,16 +20,16 @@ class AttachmentService(
 
     fun uploadAttachment(mailId: UUID, file: MultipartFile): Attachment {
         val mail = mailRepository.findById(mailId).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found: $mailId")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail wurde nicht gefunden: $mailId")
 
         requireOwner(mail.owner.id)
 
         if (mail.metaData?.status == MailStatus.SENT) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Sent mails are read-only")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Gesendete Mails können nicht mehr bearbeitet werden.")
         }
 
         if (file.isEmpty) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "File must not be empty")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Die Datei darf nicht leer sein.")
         }
 
         val attachment = Attachment(
@@ -54,10 +54,10 @@ class AttachmentService(
 
     fun getAttachment(id: UUID): Attachment {
         val attachment = attachmentRepository.findById(id).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Attachment not found: $id")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Anhang wurde nicht gefunden: $id")
 
         val ownerId = attachment.mail.owner.id
-            ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Attachment mail owner has no id")
+            ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Der Besitzer der Anhang-Mail hat keine ID.")
 
         requireOwner(ownerId)
 
@@ -84,7 +84,7 @@ class AttachmentService(
     private fun requireOwner(resourceOwnerId: UUID?) {
         val currentUserId = CurrentUser.id()
         if (resourceOwnerId == null || resourceOwnerId != currentUserId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Forbidden")
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Zugriff verweigert.")
         }
     }
 }

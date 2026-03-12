@@ -17,10 +17,10 @@ class MailTransmissionStateService(
     @Transactional
     fun markPending(mailId: UUID) {
         val mail = mailRepository.findById(mailId).orElse(null)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail not found")
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Mail wurde nicht gefunden.")
 
         val meta = mail.metaData
-            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Mail has no metadata")
+            ?: throw ResponseStatusException(HttpStatus.CONFLICT, "Die Mail enthält keine Metadaten.")
 
         meta.status = MailStatus.PENDING
         meta.updatedAt = LocalDateTime.now()

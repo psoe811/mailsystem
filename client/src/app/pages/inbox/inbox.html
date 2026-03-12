@@ -13,7 +13,7 @@
       <div class="page-loader-box">Mails werden geladen...</div>
     </div>
 
-    <section *ngIf="!loading || mails.length > 0" class="panel mail-list-panel">
+    <section *ngIf="!loading || mails.length > 0" class="panel mail-list-panel" #mailListPanel>
       <p *ngIf="errorMessage" class="error-state">{{ errorMessage }}</p>
 
       <div *ngIf="!loading && !errorMessage && mails.length === 0" class="empty-state">
@@ -23,7 +23,7 @@
       <div *ngIf="mails.length > 0" class="mail-list">
         <button
           class="mail-row"
-          *ngFor="let mail of mails"
+          *ngFor="let mail of mails; trackBy: trackMail"
           (click)="openMail(mail)"
           type="button"
         >
@@ -60,6 +60,7 @@
       [size]="size"
       [totalPages]="totalPages"
       [totalItems]="totalItems"
+      [loading]="loading"
       (previous)="previousPage()"
       (next)="nextPage()"
     ></app-pagination-bar>

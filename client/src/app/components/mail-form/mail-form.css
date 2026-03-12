@@ -220,3 +220,29 @@
 .app-toast.error {
   background: #dc2626;
 }
+
+.draft-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #fafbfe;
+}
+
+.draft-meta-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.draft-meta-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.draft-meta-value {
+  color: var(--text);
+  font-weight: 500;
+}

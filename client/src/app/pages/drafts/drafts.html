@@ -4,18 +4,16 @@
   </aside>
 
   <main class="page-content">
-
     <div class="page-header">
       <h2 class="section-title">Entwürfe</h2>
-      <p class="section-subtitle">Noch nicht versendete Mails</p>
+      <p class="section-subtitle">Noch nicht versendete E-Mails</p>
     </div>
 
     <div *ngIf="loading && mails.length === 0" class="page-loader">
       <div class="page-loader-box">Mails werden geladen...</div>
     </div>
 
-    <section *ngIf="!loading || mails.length > 0" class="panel mail-list-panel">
-
+    <section *ngIf="!loading || mails.length > 0" class="panel mail-list-panel" #mailListPanel>
       <p *ngIf="errorMessage" class="error-state">{{ errorMessage }}</p>
 
       <div *ngIf="!loading && !errorMessage && mails.length === 0" class="empty-state">
@@ -23,20 +21,18 @@
       </div>
 
       <div *ngIf="mails.length > 0" class="mail-list">
-
-        <button
+        <div
           class="mail-row"
-          *ngFor="let mail of mails"
+          *ngFor="let mail of mails; trackBy: trackMail"
           (click)="openMail(mail)"
-          type="button"
+          role="button"
+          tabindex="0"
         >
-
           <div class="avatar">
             {{ mail.ownerEmail.charAt(0).toUpperCase() }}
           </div>
 
           <div class="mail-main">
-
             <div class="mail-top">
               <span class="mail-from">{{ mail.ownerEmail }}</span>
               <span class="mail-date">{{ getMailDate(mail) }}</span>
@@ -49,30 +45,72 @@
             <div class="mail-preview">
               {{ getPreview(mail.content) }}
             </div>
-
           </div>
 
           <div class="mail-meta">
             <span class="attachment-badge" *ngIf="getAttachmentCount(mail) > 0">
               {{ getAttachmentCount(mail) }} Anhang
             </span>
+
+            <button
+              type="button"
+              class="delete-icon-button"
+              (click)="askDeleteDraft(mail, $event)"
+              [disabled]="deletingDraftId === mail.id"
+              title="Entwurf löschen"
+              aria-label="Entwurf löschen"
+            >
+              🗑
+            </button>
           </div>
-
-        </button>
-
+        </div>
       </div>
-
     </section>
 
-    <!-- Pagination -->
     <app-pagination-bar
       [page]="page"
       [size]="size"
       [totalPages]="totalPages"
       [totalItems]="totalItems"
+      [loading]="loading"
       (previous)="previousPage()"
       (next)="nextPage()"
     ></app-pagination-bar>
-
   </main>
+</div>
+
+<div
+  *ngIf="showDeleteModal && draftToDelete"
+  class="delete-modal-backdrop"
+  (click)="cancelDelete()"
+>
+  <div class="delete-modal" (click)="$event.stopPropagation()">
+    <div class="delete-modal-icon">🗑</div>
+    <h3>Entwurf löschen?</h3>
+    <p>
+      Möchten Sie den Entwurf
+      <strong>"{{ draftToDelete.subject || '(ohne Betreff)' }}"</strong>
+      wirklich löschen?
+    </p>
+
+    <div class="delete-modal-actions">
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="cancelDelete()"
+        [disabled]="!!deletingDraftId"
+      >
+        Abbrechen
+      </button>
+
+      <button
+        type="button"
+        class="danger-button"
+        (click)="confirmDelete()"
+        [disabled]="!!deletingDraftId"
+      >
+        {{ deletingDraftId ? 'Wird gelöscht...' : 'Löschen' }}
+      </button>
+    </div>
+  </div>
 </div>

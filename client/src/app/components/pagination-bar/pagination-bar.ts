@@ -13,6 +13,7 @@ export class PaginationBarComponent {
   @Input() size = 20;
   @Input() totalPages = 0;
   @Input() totalItems = 0;
+  @Input() loading = false;
 
   @Output() previous = new EventEmitter<void>();
   @Output() next = new EventEmitter<void>();
@@ -30,7 +31,7 @@ export class PaginationBarComponent {
   }
 
   onPrevious(): void {
-    if (this.page === 0) {
+    if (this.loading || this.page === 0) {
       return;
     }
 
@@ -38,7 +39,7 @@ export class PaginationBarComponent {
   }
 
   onNext(): void {
-    if (this.page + 1 >= this.totalPages) {
+    if (this.loading || this.page + 1 >= this.totalPages) {
       return;
     }
 
