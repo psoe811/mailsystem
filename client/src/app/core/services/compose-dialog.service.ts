@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { MailResponse } from '../../models/mail/mail-response';
 
 export interface ComposePrefill {
@@ -27,7 +27,10 @@ export class ComposeDialogService {
     prefill: null
   });
 
+  private readonly refreshSubject = new Subject<void>();
+
   readonly state$ = this.stateSubject.asObservable();
+  readonly refresh$ = this.refreshSubject.asObservable();
 
   openNew(prefill: ComposePrefill | null = null): void {
     this.stateSubject.next({
@@ -46,7 +49,6 @@ export class ComposeDialogService {
   }
 
   openReply(mail: MailResponse): void {
-
     const replyToRecipient = mail.recipients.find(
       r => r.type === 'REPLY_TO'
     );
@@ -71,6 +73,10 @@ export class ComposeDialogService {
         content: ''
       }
     });
+  }
+
+  notifyMailChanged(): void {
+    this.refreshSubject.next();
   }
 
   close(): void {

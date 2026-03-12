@@ -30,6 +30,7 @@ export class DraftsPage implements OnInit, OnDestroy {
 
   private loadSubscription?: Subscription;
   private deleteSubscription?: Subscription;
+  private refreshSubscription?: Subscription;
 
   @ViewChild('mailListPanel') mailListPanel?: ElementRef<HTMLElement>;
 
@@ -50,11 +51,16 @@ export class DraftsPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadDrafts(this.page);
+
+    this.refreshSubscription = this.composeDialogService.refresh$.subscribe(() => {
+      this.loadDrafts(this.page);
+    });
   }
 
   ngOnDestroy(): void {
     this.loadSubscription?.unsubscribe();
     this.deleteSubscription?.unsubscribe();
+    this.refreshSubscription?.unsubscribe();
   }
 
   private scrollToTop(): void {

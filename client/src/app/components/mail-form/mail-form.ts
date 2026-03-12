@@ -519,6 +519,7 @@ export class MailFormComponent implements OnInit, OnDestroy {
     this.finishAction();
     this.resetForm();
     this.composeDialogService.close();
+    this.composeDialogService.notifyMailChanged();
     this.detect();
 
     setTimeout(() => {
