@@ -1,8 +1,21 @@
+
 # Mail System
 
 A web-based mail application with a **Spring Boot (Kotlin)** backend and an **Angular** frontend. Users can register, log in with JWT, and write, send, reply to and manage emails with attachments.
 
 Built as a university project at THM (Technische Hochschule Mittelhessen).
+
+![Inbox](docs/screenshots/inbox.png)
+
+## Screenshots
+
+| Compose with CC and attachment | Mail detail with attachment |
+|---|---|
+| ![Compose dialog](docs/screenshots/compose.png) | ![Mail detail](docs/screenshots/mail-detail.png) |
+
+| Login |
+|---|
+| ![Login](docs/screenshots/login.png) |
 
 ## Tech Stack
 
