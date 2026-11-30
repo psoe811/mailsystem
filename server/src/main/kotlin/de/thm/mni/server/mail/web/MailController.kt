@@ -1,7 +1,6 @@
 package de.thm.mni.server.mail.web
 
 import de.thm.mni.server.attachment.service.AttachmentService
-import de.thm.mni.server.attachment.web.dto.AttachmentResponse
 import de.thm.mni.server.mail.persistence.Mail
 import de.thm.mni.server.mail.service.MailService
 import de.thm.mni.server.mail.web.dto.*
@@ -45,19 +44,7 @@ class MailController(
     ): MailListResponse {
 
         val pageable = PageRequest.of(page, size)
-
-        println("MAIL LIST REQUEST -> folder=$folder, page=$page, size=$size")
-
         val resultPage = mailService.listMyMails(folder, pageable)
-
-        println("MAIL LIST RESULT -> number=${resultPage.number}, totalPages=${resultPage.totalPages}, totalItems=${resultPage.totalElements}")
-        println("MAIL IDS -> " + resultPage.content.joinToString(", ") { it.id.toString() })
-
-        resultPage.content.forEachIndexed { index, mail ->
-            println(
-                "MAIL[$index] id=${mail.id} subject=${mail.subject} createdAt=${mail.metaData?.createdAt} updatedAt=${mail.metaData?.updatedAt} sentAt=${mail.metaData?.sentAt}"
-            )
-        }
 
         return MailListResponse(
             items = resultPage.content.map { mail ->
@@ -89,19 +76,4 @@ class MailController(
         val attachments = attachmentService.listAttachments(sent.id!!)
         return mailResponseMapper.toResponse(sent, attachments)
     }
-
-    @GetMapping("/{id}/debug-attachments")
-    fun debugAttachments(@PathVariable id: UUID): List<AttachmentResponse> {
-        return attachmentService.listAttachments(id).map { p ->
-            AttachmentResponse(
-                id = p.id,
-                mailId = p.mailId,
-                fileName = p.fileName,
-                mediaType = p.mediaType,
-                size = p.size
-            )
-        }
-    }
-
-
 }

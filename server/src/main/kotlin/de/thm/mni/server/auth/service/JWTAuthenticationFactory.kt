@@ -2,6 +2,7 @@ package de.thm.mni.server.auth.security
 
 import de.thm.mni.server.auth.service.JwtService
 import jakarta.servlet.http.HttpServletRequest
+import org.slf4j.LoggerFactory
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.userdetails.User
@@ -13,6 +14,8 @@ const val ROLES_CLAIM = "roles"
 
 object JWTAuthenticationFactory {
 
+    private val log = LoggerFactory.getLogger(JWTAuthenticationFactory::class.java)
+
     fun create(request: HttpServletRequest, jwtService: JwtService): Authentication? {
         val token = request.getHeader(AUTHORIZATION_HEADER)
             ?.takeIf { it.startsWith(BEARER_PREFIX) }
@@ -22,11 +25,9 @@ object JWTAuthenticationFactory {
         val jwt = try {
             jwtService.validate(token)
         } catch (ex: Exception) {
-            println("JWT FACTORY validation failed: ${ex.message}")
+            log.debug("JWT validation failed: {}", ex.message)
             return null
         }
-
-        println("JWT FACTORY subject: ${jwt.subject}")
 
         val roles = jwt.getClaim(ROLES_CLAIM)?.asArray(String::class.java) ?: arrayOf("USER")
 
