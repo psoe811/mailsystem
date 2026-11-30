@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Kotlin
+.kotlin/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Node / Angular
+node_modules/
+.angular/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local env files
+.env
